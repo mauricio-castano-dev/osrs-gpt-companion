@@ -1,6 +1,7 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { Backpack } from "lucide-react";
-import { AppProvider } from "@/api/AppContext";
+import { AppProvider, useApp } from "@/api/AppContext";
 import type { Section } from "@/types/osrs";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -16,6 +17,7 @@ import { GearAndSlayer } from "@/features/progress/GearAndSlayer";
 import { NotesSheet } from "@/features/notes/NotesSheet";
 import { ChatView } from "@/features/chat/ChatView";
 function Shell() {
+  const { language } = useApp();
   const [view, navigate] = useState<Section>("chat"),
     [bank, setBank] = useState(false),
     [noteCount, setNoteCount] = useState(0);
@@ -30,15 +32,15 @@ function Shell() {
             value={panel}
             onValueChange={(value) => navigate(value as Section)}
           >
-            <TabsList className="desktop-tabs" aria-label="Panel del personaje">
+            <TabsList className="desktop-tabs" aria-label={t(language, "characterPanel")}>
               <TabsTrigger id="tab-state" value="state">
-                Habilidades & Runs
+                {t(language, "skillsAndRuns")}
               </TabsTrigger>
               <TabsTrigger id="tab-gear" value="gear">
-                Equipo & Progreso
+                {t(language, "gearAndProgress")}
               </TabsTrigger>
               <TabsTrigger id="tab-memory" value="memory">
-                Memorias <span id="memory-count">({noteCount})</span>
+                {t(language, "memories")} <span id="memory-count">({noteCount})</span>
               </TabsTrigger>
             </TabsList>
             <TabsContent
@@ -60,9 +62,9 @@ function Shell() {
               <div className="bank-access">
                 <Button variant="outline" onClick={() => setBank(true)}>
                   <Backpack size={17} />
-                  Banco & Inventario
+                  {t(language, "bankInventory")}
                 </Button>
-                <span className="caption">Búsqueda rápida</span>
+                <span className="caption">{t(language, "quickSearch")}</span>
               </div>
               <div className="progress-primary">
                 <ProgressExplorer />

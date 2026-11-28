@@ -1,8 +1,9 @@
+import { t } from "@/lib/i18n";
 import { useApp } from "@/api/AppContext";
 import { GameIcon } from "@/components/ui/game-icon";
 import { number } from "@/lib/format";
 export function CharacterHero() {
-  const { status, connected } = useApp();
+  const { language, status, connected } = useApp();
   const player = connected && status?.stats.ok ? status.stats.player : null;
   const money = status?.items.currency;
   return (
@@ -10,12 +11,12 @@ export function CharacterHero() {
       <GameIcon name="head" />
       <div>
         <strong id="player-name">
-          {player?.username || "Sin personaje activo"}
+          {player?.username || t(language, "noCharacter")}
         </strong>
         <small id="player-meta">
           {player
-            ? `Combate ${player.combatLevel ?? "—"} · Mundo ${player.world ?? "—"}`
-            : "Character Snapshot no disponible"}
+            ? t(language, "combatWorld", { combat: player.combatLevel ?? "—", world: player.world ?? "—" })
+            : t(language, "noSnapshot")}
         </small>
       </div>
       <div className="wealth-pills">

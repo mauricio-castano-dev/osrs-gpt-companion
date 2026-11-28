@@ -1,3 +1,4 @@
+import { LANGUAGES, t, type Language } from "@/lib/i18n";
 import {
   Menu,
   Backpack,
@@ -30,6 +31,8 @@ export function TopAppBar({
   openBank: () => void;
 }) {
   const {
+    language,
+    changeLanguage,
     status,
     connected,
     busy,
@@ -65,42 +68,42 @@ export function TopAppBar({
           role="status"
         >
           {connected && status?.stats.ok
-            ? "Instantánea disponible"
+            ? t(language, "snapshotReady")
             : connected
-              ? "Esperando instantánea"
-              : "Sin conexión"}
+              ? t(language, "snapshotWaiting")
+              : t(language, "offline")}
         </div>
         <small id="live-freshness">
-          Reporte:{" "}
-          {connected ? relative(status?.lastUpdated) : "sin datos actuales"}
+          {t(language, "report")}{" "}
+          {connected ? relative(status?.lastUpdated, language) : t(language, "noCurrentData")}
         </small>
         <div className="quick-actions">
           <Button
             className="window-pin"
             variant="outline"
-            aria-label="Fijar ventana siempre visible"
+            aria-label={t(language, "pinWindow")}
             aria-pressed={pinned}
             disabled={!native || windowPending}
             title={
-              native ? "Siempre visible" : "Disponible en la ventana nativa"
+              native ? t(language, "alwaysOnTop") : t(language, "nativeOnly")
             }
             onClick={() => void toggleAlwaysOnTop()}
           >
             <Pin size={16} />
           </Button>
-          <Button variant="outline" aria-label="Abrir banco" onClick={openBank}>
+          <Button variant="outline" aria-label={t(language, "openBank")} onClick={openBank}>
             <Backpack size={16} />
           </Button>
           <Button
             variant="outline"
-            aria-label="Abrir Oráculo"
+            aria-label={t(language, "openOracle")}
             onClick={() => navigate("oracle")}
           >
             <BookOpen size={16} />
           </Button>
           <Button
             variant="outline"
-            aria-label="Abrir notas"
+            aria-label={t(language, "openNotes")}
             onClick={() => navigate("memory")}
           >
             <NotebookPen size={16} />
@@ -108,18 +111,18 @@ export function TopAppBar({
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" aria-label="Abrir menú">
+            <Button variant="ghost" aria-label={t(language, "openMenu")}>
               <Menu size={20} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Ventana</DropdownMenuLabel>
+            <DropdownMenuLabel>{t(language, "window")}</DropdownMenuLabel>
             <DropdownMenuItem
               disabled={!native || windowPending}
               onSelect={() => void toggleAlwaysOnTop()}
             >
               <Pin size={16} />
-              {pinned ? "Desfijar ventana" : "Fijar siempre visible"}
+              {pinned ? t(language, "unpinWindow") : t(language, "pinOnTop")}
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!native || windowPending}
@@ -127,47 +130,58 @@ export function TopAppBar({
             >
               <PanelsTopLeft size={16} />
               {status?.window?.mode === "wide"
-                ? "Vista Sidekick móvil (440px)"
-                : "Vista Escritorio (1180px)"}
+                ? t(language, "compactView")
+                : t(language, "wideView")}
             </DropdownMenuItem>
             {!native && (
               <p className="file-path">
-                Controles disponibles en la ventana nativa.
+                {t(language, "nativeControls")}
               </p>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Accesos</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={openBank}>Abrir banco</DropdownMenuItem>
+            <DropdownMenuLabel>{t(language, "shortcuts")}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={openBank}>{t(language, "openBank")}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate("oracle")}>
-              Ver Oráculo
+              {t(language, "viewOracle")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate("memory")}>
-              Ver notas
+              {t(language, "viewNotes")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Archivo conectado</DropdownMenuLabel>
-            <p className="file-path">{status?.state_file || "Sin archivo"}</p>
+            <DropdownMenuLabel>{t(language, "connectedFile")}</DropdownMenuLabel>
+            <p className="file-path">{status?.state_file || t(language, "noFile")}</p>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       <CharacterHero />
       <div className="model-controls">
         <span id="model-label">
-          {status ? "Modelo: " + status.model : "Cargando modelo…"}
+          {status ? t(language, "model", { model: status.model }) : t(language, "loadingModel")}
         </span>
         <select
           id="model-select"
-          aria-label="Seleccionar modelo"
+          aria-label={t(language, "selectModel")}
           hidden={!models.length}
           value={status?.model || ""}
           disabled={busy}
           onChange={(e) => void changeModel(e.target.value)}
         >
-          {!status?.model && <option value="">Cargando…</option>}
+          {!status?.model && <option value="">{t(language, "loading")}</option>}
           {models.map((model) => (
             <option key={model.slug} value={model.slug}>
               {model.display_name}
             </option>
+          ))}
+        </select>
+        <select
+          id="language-select"
+          aria-label={t(language, "language")}
+          value={language}
+          disabled={busy}
+          onChange={(e) => void changeLanguage(e.target.value as Language)}
+        >
+          {LANGUAGES.map((value) => (
+            <option key={value} value={value}>{value.toUpperCase()}</option>
           ))}
         </select>
         <Button
@@ -178,10 +192,10 @@ export function TopAppBar({
           onClick={() => void ask("/limpiar")}
         >
           <RotateCcw size={13} />
-          Limpiar chat
+          {t(language, "clearChat")}
         </Button>
         <p id="state-path" className="sr-only">
-          {status?.state_file || "Sin archivo conectado"}
+          {status?.state_file || t(language, "noConnectedFile")}
         </p>
       </div>
     </header>

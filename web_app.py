@@ -22,6 +22,10 @@ from state_monitor import format_relative_time
 from tools import ToolRouter
 from wiki_client import WikiError, check_ge_price, search_osrs_wiki
 
+CHAT_BUSY = 'Hay una respuesta en curso. Espera a que termine.'
+CHAT_ERROR = ('No se pudo completar la consulta. Las memorias ya guardadas se conservan; '
+              'revisa conexion y permisos.')
+
 UI_ROOT = Path(__file__).resolve().parent / 'ui'
 DIST_ROOT = Path(__file__).resolve().parent / 'frontend' / 'dist'
 ASSET_TYPES = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -100,10 +104,14 @@ def allowed_request(client, host, origin, fetch_site, expected):
 
 class AppState:
     def __init__(self, monitor, model, router=None, answer_fn=None, models_fn=None, save_settings_fn=None,
-                 ge_fn=None, wiki_fn=None, window_controller=None):
+                 ge_fn=None, wiki_fn=None, window_controller=None, load_settings_fn=None):
         # Importacion diferida: main carga web_app solo al iniciar la interfaz.
+        from main import SUPPORTED_LANGUAGES, load_settings, save_settings
+        self.supported_languages = SUPPORTED_LANGUAGES
+        settings = (load_settings if load_settings_fn is None else load_settings_fn)()
+        language = settings.get('language') if isinstance(settings, dict) else None
+        self.language = language if language in self.supported_languages else 'es'
         if save_settings_fn is None:
-            from main import save_settings
             save_settings_fn = save_settings
         self.monitor = monitor
         self.model = model
@@ -152,6 +160,18 @@ class AppState:
         finally:
             self.lock.release()
 
+    def change_language(self, data):
+        if set(data) != {'language'} or data['language'] not in self.supported_languages:
+            raise ValueError('Idioma invalido.')
+        if not self.lock.acquire(blocking=False):
+            return 409, {'error': CHAT_BUSY}
+        try:
+            self.save_settings_fn(language=data['language'])
+            self.language = data['language']
+            return 200, {'ok': True, 'language': self.language}
+        finally:
+            self.lock.release()
+
     def freshness(self):
         timestamp = self.monitor.freshness_summary().get('lastUpdated')
         return {'lastUpdated': timestamp, 'freshness': format_relative_time(timestamp)}
@@ -181,7 +201,7 @@ class AppState:
                 'items': self.monitor.query_items('', 'all'),
                 'quests': self.monitor.query_quests_diaries('', 'all', 'all'),
                 **self.freshness(), 'model': self.model, 'state_file': str(self.monitor.path),
-                'busy': busy, 'active_tools': active_tools, 'window': self.window.state()}
+                'language': self.language, 'busy': busy, 'active_tools': active_tools, 'window': self.window.state()}
 
     def select_thread(self, thread_id):
         messages = memory_db.load_thread_messages(thread_id) if thread_id is not None else []
@@ -232,56 +252,81 @@ class AppState:
             self.lock.release()
 
     def chat(self, message):
-        # Una peticion simultanea no debe bloquear silenciosamente y enviar otra inferencia.
         if not self.lock.acquire(blocking=False):
-            return 409, {'error': 'Hay una respuesta en curso. Espera a que termine.'}
+            return 409, {'error': CHAT_BUSY}
         try:
-            with self.tools_lock:
-                self.active_tools = []
-            if message == '/limpiar':
-                if self.active_thread_id is not None:
-                    memory_db.clear_thread_messages(self.active_thread_id)
-                self.history.clear()
-                return 200, {'reply': 'Historial limpiado; las memorias guardadas se conservan.',
-                             'tools_used': [], 'thread_id': self.active_thread_id, **self.freshness()}
-            if message.startswith('/'):
-                return 400, {'error': 'Usa /limpiar o los controles de estado y memorias de la interfaz.'}
-            if chr(0) in message:
-                raise ValueError('Mensaje inválido.')
-            if self.active_thread_id is None:
-                self.active_thread_id = memory_db.create_thread()['id']
-            start = time.monotonic()
-            usage_box = {}
-            used = []
-
-            def record_usage(summary):
-                usage_box.update(summary)
-
-            def record_tool(name, ok):
-                tool = {'name': name, 'ok': bool(ok)}
-                used.append(tool)
-                with self.tools_lock:
-                    self.active_tools.append(dict(tool))
-            options = {'on_tool_call': record_tool}
-            if 'on_usage' in inspect.signature(self.answer).parameters:
-                options['on_usage'] = record_usage
-            reply = self.answer(message, self.model, self.history.copy(), self.router, **options)
-            metrics = {'duration_ms': usage_box.get('duration_ms', max(0, int((time.monotonic() - start) * 1000))),
-                       'rounds': usage_box.get('rounds', 1), 'tools_count': len(used)}
-            for key in ('input_tokens', 'output_tokens', 'total_tokens'):
-                if usage_box.get(key) is not None:
-                    metrics[key] = usage_box[key]
-            fresh = self.freshness()
-            saved = memory_db.append_chat_exchange(self.active_thread_id, message, reply, used,
-                                                   metrics, fresh['lastUpdated'])
-            self.history.extend([{'role': 'user', 'content': message}, {'role': 'assistant', 'content': reply}])
-            self.history = self.history[-12:]
-            return 200, {'reply': reply, 'tools_used': used, 'metrics': metrics,
-                         'thread_id': self.active_thread_id, 'thread': saved['thread'], **fresh}
+            return self._chat_locked(message)
         finally:
+            self._finish_chat()
+
+    def chat_stream(self, message, start_stream, emit):
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            start_stream()
+            try:
+                status, result = self._chat_locked(message, emit)
+            except Exception:
+                emit({'type': 'error', 'error': CHAT_ERROR})
+            else:
+                emit({'type': 'done' if status == 200 else 'error', **result})
+            return True
+        finally:
+            self._finish_chat()
+
+    def _finish_chat(self):
+        with self.tools_lock:
+            self.active_tools = []
+        self.lock.release()
+
+    def _chat_locked(self, message, emit=None):
+        if message == '/limpiar':
+            if self.active_thread_id is not None:
+                memory_db.clear_thread_messages(self.active_thread_id)
+            self.history.clear()
+            return 200, {'reply': 'Historial limpiado; las memorias guardadas se conservan.',
+                         'tools_used': [], 'thread_id': self.active_thread_id, **self.freshness()}
+        if message.startswith('/'):
+            return 400, {'error': 'Usa /limpiar o los controles de estado y memorias de la interfaz.'}
+        if chr(0) in message:
+            raise ValueError('Mensaje inválido.')
+        if self.active_thread_id is None:
+            self.active_thread_id = memory_db.create_thread()['id']
+        start = time.monotonic()
+        usage_box = {}
+        used = []
+
+        def record_usage(summary):
+            usage_box.update(summary)
+
+        def record_tool(name, ok):
+            tool = {'name': name, 'ok': bool(ok)}
+            used.append(tool)
             with self.tools_lock:
-                self.active_tools = []
-            self.lock.release()
+                self.active_tools.append(dict(tool))
+            if emit is not None:
+                emit({'type': 'tool', **tool})
+        options = {'on_tool_call': record_tool}
+        parameters = inspect.signature(self.answer).parameters
+        if 'on_usage' in parameters:
+            options['on_usage'] = record_usage
+        if 'language' in parameters:
+            options['language'] = self.language
+        if emit is not None and 'on_delta' in parameters:
+            options['on_delta'] = lambda text: emit({'type': 'delta', 'text': text})
+        reply = self.answer(message, self.model, self.history.copy(), self.router, **options)
+        metrics = {'duration_ms': usage_box.get('duration_ms', max(0, int((time.monotonic() - start) * 1000))),
+                   'rounds': usage_box.get('rounds', 1), 'tools_count': len(used)}
+        for key in ('input_tokens', 'output_tokens', 'total_tokens'):
+            if usage_box.get(key) is not None:
+                metrics[key] = usage_box[key]
+        fresh = self.freshness()
+        saved = memory_db.append_chat_exchange(self.active_thread_id, message, reply, used,
+                                               metrics, fresh['lastUpdated'])
+        self.history.extend([{'role': 'user', 'content': message}, {'role': 'assistant', 'content': reply}])
+        self.history = self.history[-12:]
+        return 200, {'reply': reply, 'tools_used': used, 'metrics': metrics,
+                     'thread_id': self.active_thread_id, 'thread': saved['thread'], **fresh}
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -308,16 +353,50 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def send_body(self, status, body, content_type):
+        self.send_content_headers(status, content_type, len(body))
+        self.wfile.write(body)
+
+    def send_content_headers(self, status, content_type, length=None):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
-        self.send_header('Content-Length', str(len(body)))
+        if length is None:
+            self.close_connection = True
+            self.send_header('Connection', 'close')
+        else:
+            self.send_header('Content-Length', str(length))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         self.end_headers()
-        self.wfile.write(body)
+
+    def stream_chat(self, message):
+        def start():
+            self.send_content_headers(200, 'text/event-stream; charset=utf-8')
+            self.wfile.flush()
+
+        disconnected = False
+
+        def emit(event):
+            nonlocal disconnected
+            if disconnected:
+                return
+            frame = 'data: ' + json.dumps(event, ensure_ascii=True, allow_nan=False) + '\n\n'
+            try:
+                self.wfile.write(frame.encode('utf-8'))
+                self.wfile.flush()
+            except OSError:
+                disconnected = True
+
+        try:
+            started = self.server.app.chat_stream(message, start, emit)
+        except OSError:
+            # El cliente se fue al abrir la respuesta; no enviar otra cabecera.
+            self.close_connection = True
+            return
+        if not started:
+            self.json(409, {'error': CHAT_BUSY})
 
     def json(self, status, value):
         self.send_body(status, json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8'), 'application/json; charset=utf-8')
@@ -440,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         persistence_paths = {'/api/memories/update', '/api/conversations',
                              '/api/conversations/select', '/api/conversations/delete'}
-        post_paths = persistence_paths | {'/api/chat', '/api/memories', '/api/memories/delete',
+        post_paths = persistence_paths | {'/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
                                           '/api/model', '/api/window'}
         delete_paths = {'/api/memories/delete', '/api/conversations/delete'}
         if path not in (delete_paths if self.command == 'DELETE' else post_paths):
@@ -462,6 +541,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/window':
                 status, result = self.server.app.window.update(data)
                 self.json(status, result)
+            elif path == '/api/language':
+                self.json(*self.server.app.change_language(data))
             elif path == '/api/model':
                 status, result = self.server.app.change_model(data)
                 self.json(status, result)
@@ -491,8 +572,14 @@ class Handler(BaseHTTPRequestHandler):
                 message = data.get('message')
                 if set(data) != {'message'} or not isinstance(message, str) or not message.strip() or len(message) > 8000:
                     raise ValueError('Escribe un mensaje de hasta 8000 caracteres.')
-                status, result = self.server.app.chat(message.strip())
-                self.json(status, result)
+                message = message.strip()
+                if path == '/api/chat/stream':
+                    if chr(0) in message or (message.startswith('/') and message != '/limpiar'):
+                        raise ValueError('Mensaje invalido.')
+                    self.stream_chat(message)
+                else:
+                    status, result = self.server.app.chat(message)
+                    self.json(status, result)
         except ApiError as exc:
             self.json(exc.status, {'error': str(exc)})
         except (ValueError, UnicodeError, OverflowError):
@@ -504,8 +591,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def create_server(monitor, model, port=8765, router=None, answer_fn=None, models_fn=None, save_settings_fn=None,
-                  ge_fn=None, wiki_fn=None, window_controller=None):
-    app = AppState(monitor, model, router, answer_fn, models_fn, save_settings_fn, ge_fn, wiki_fn, window_controller)
+                  ge_fn=None, wiki_fn=None, window_controller=None, load_settings_fn=None):
+    app = AppState(monitor, model, router, answer_fn, models_fn, save_settings_fn,
+                   ge_fn, wiki_fn, window_controller, load_settings_fn)
     try:
         return LocalServer(port, app)
     except OSError as exc:

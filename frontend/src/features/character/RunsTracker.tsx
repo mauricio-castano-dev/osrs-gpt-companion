@@ -1,3 +1,4 @@
+import { t, type Language } from "@/lib/i18n";
 import { useApp } from "@/api/AppContext";
 import { useClock } from "@/hooks/useClock";
 import { countdown } from "@/lib/format";
@@ -9,7 +10,7 @@ function entries(value: Activity[] | { entries?: Activity[] } | undefined) {
 const herbs = /\b(guam|marrentill|tarromin|harralander|ranarr|toadflax|irit|avantoe|kwuarm|snapdragon|cadantine|lantadyme|dwarf weed|torstol|goutweed|huasca)\b/i;
 const trees = /\b(oak|willow|maple|yew|magic|apple|banana|orange|curry|pineapple|papaya|palm|dragonfruit|teak|mahogany|calquat|redwood|celastrus|spirit|crystal)\b/i;
 
-function groupFarming(farming: Activity[]) {
+function groupFarming(farming: Activity[], language: Language) {
   const herb: Activity[] = [], tree: Activity[] = [], other: Activity[] = [];
   for (const item of farming) {
     const patch = `${item.type ?? ""} ${item.patch ?? ""}`;
@@ -19,9 +20,9 @@ function groupFarming(farming: Activity[]) {
     else other.push(item);
   }
   return [
-    { title: "Herb patches", items: herb },
-    { title: "Tree patches", items: tree },
-    ...(other.length ? [{ title: "Otros cultivos", items: other }] : []),
+    { title: t(language, "herbPatches"), items: herb },
+    { title: t(language, "treePatches"), items: tree },
+    ...(other.length ? [{ title: t(language, "otherCrops"), items: other }] : []),
   ];
 }
 
@@ -52,26 +53,27 @@ function Run({
   bird?: boolean;
   now: number;
 }) {
-  const text = countdown(item.readyAt, item.state, now || undefined);
+  const { language } = useApp();
+  const text = countdown(item.readyAt, item.state, now || undefined, language);
   const ready =
     ["HARVESTABLE", "READY", "COMPLETE"].includes(item.state || "") ||
-    text === "Listo para recoger";
+    text === t(language, "ready");
   return (
     <article
       className={`activity ${item.state === "DEAD" ? "dead" : ready ? "ready" : "growing"}`}
     >
       <strong>
         {bird
-          ? `Birdhouse · ${item.house || "Trampa"}`
-          : item.crop || item.patch || "Parche"}
+          ? t(language, "birdhouseName", { house: item.house || t(language, "trap") })
+          : item.crop || item.patch || t(language, "patch")}
       </strong>
       <small>
-        {item.patch || item.region || item.space || "Sin ubicación"} ·{" "}
-        {item.state || "Sin estado"}
+        {item.patch || item.region || item.space || t(language, "noLocation")} ·{" "}
+        {item.state || t(language, "noState")}
         {typeof item.stage === "number" &&
         typeof item.stages === "number" &&
         item.stages > 0
-          ? ` · Etapa ${item.stage}/${item.stages}`
+          ? t(language, "stage", { stage: item.stage, total: item.stages })
           : ""}
       </small>
       {text && <small className="timer-badge">{text}</small>}
@@ -79,24 +81,24 @@ function Run({
   );
 }
 export function RunsTracker() {
-  const { status, connected } = useApp();
+  const { language, status, connected } = useApp();
   const now = useClock();
   const timers = connected && status?.stats.ok ? status.stats.timers : null;
   const farming = entries(timers?.farming),
     birds = entries(timers?.birdhouses);
   return (
-    <Section title="Farming & Birdhouses" icon="farming" collapsible open>
+    <Section title={t(language, "farmingBirdhouses")} icon="farming" collapsible open>
       <span id="patch-count" className="caption">
-        {farming.length ? `${farming.length} ACTIVOS` : ""}
+        {farming.length ? t(language, "activePatches", { count: farming.length }) : ""}
       </span>
       <div id="farming">
-        {groupFarming(farming).map(({ title, items }) => (
+        {groupFarming(farming, language).map(({ title, items }) => (
           <RunGroup key={title} title={title} items={items} now={now} />
         ))}
       </div>
-      <RunGroup title="Birdhouses" items={birds} now={now} bird />
+      <RunGroup title={t(language, "birdhouses")} items={birds} now={now} bird />
       {!farming.length && !birds.length && (
-        <p className="muted">No hay actividades registradas.</p>
+        <p className="muted">{t(language, "noActivities")}</p>
       )}
     </Section>
   );

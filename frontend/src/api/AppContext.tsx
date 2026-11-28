@@ -6,7 +6,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, errorText } from "./client";
+import { api, ApiError, errorText, type ChatEvent } from "./client";
+import { LANGUAGES, type Language } from "@/lib/i18n";
+import * as client from "./client";
 import type {
   ChatReply,
   Message,
@@ -24,6 +26,8 @@ interface State {
   status: Status | null;
   connected: boolean;
   busy: boolean;
+  language: Language;
+  changeLanguage: (language: Language) => Promise<void>;
   error: string;
   setError: (s: string) => void;
   models: Model[];
@@ -56,21 +60,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const pendingRef = useRef(false),
     id = useRef(0),
     windowRequest = useRef(false),
-    windowRevision = useRef(0);
+    windowRevision = useRef(0),
+    languageRevision = useRef(0),
+    streamedTools = useRef<Status["active_tools"]>(undefined);
+  const language = LANGUAGES.find((value) => value === status?.language) ?? "es";
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   useEffect(() => {
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       let fast = pendingRef.current;
       const revision = windowRevision.current;
+      const localeRevision = languageRevision.current;
       try {
         const value = await api<Status>("/api/status", undefined, abort.signal);
         if (abort.signal.aborted) return;
-        setStatus((previous) =>
-          revision === windowRevision.current
-            ? value
-            : { ...value, window: previous?.window || value.window },
-        );
+        setStatus((previous) => ({
+          ...value,
+          window: revision === windowRevision.current ? value.window : previous?.window || value.window,
+          language: localeRevision === languageRevision.current ? value.language : previous?.language,
+          active_tools: streamedTools.current ?? value.active_tools,
+        }));
         setConnected(true);
         fast ||= !!value.busy;
       } catch {
@@ -138,13 +150,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPending(true);
     setError("");
     const userId = --id.current;
+    const assistantId = --id.current;
     if (text !== "/limpiar")
       setMessages((old) => [
         ...old,
         { id: userId, role: "user", content: text },
       ]);
     try {
-      const reply = await api<ChatReply>("/api/chat", { message: text });
+      let streamedReply: ChatReply | undefined;
+      let receivedEvent = false;
+      if (text !== "/limpiar" && Object.hasOwn(client, "apiStream") && typeof client.apiStream === "function") {
+        try {
+          await client.apiStream("/api/chat/stream", { message: text }, (event: ChatEvent) => {
+            receivedEvent = true;
+            switch (event.type) {
+              case "delta":
+                setMessages((old) => {
+                  const draft = old.find(({ id }) => id === assistantId);
+                  return draft
+                    ? old.map((message) => message === draft ? { ...draft, content: draft.content + event.text } : message)
+                    : [...old, { id: assistantId, role: "assistant", content: event.text }];
+                });
+                break;
+              case "tool": {
+                const active_tools = [...(streamedTools.current ?? []), { name: event.name, ok: event.ok }];
+                streamedTools.current = active_tools;
+                setStatus((old) => old ? { ...old, active_tools } : old);
+                break;
+              }
+              case "done":
+                streamedReply = event;
+                break;
+              case "error":
+                throw new Error(event.error);
+            }
+          });
+          if (!streamedReply) throw new Error("La respuesta se interrumpió.");
+        } catch (err) {
+          if (receivedEvent || !(err instanceof ApiError && err.status === 404)) throw err;
+        }
+      }
+      const reply = streamedReply ?? await api<ChatReply>("/api/chat", { message: text });
       if (reply.thread_id !== undefined) setActiveThreadId(reply.thread_id);
       if (reply.thread) {
         const thread = reply.thread;
@@ -160,7 +206,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       } else {
         const assistant: Message = {
-          id: --id.current,
+          id: assistantId,
           role: "assistant",
           content: reply.reply,
           tools_used: reply.tools_used,
@@ -169,17 +215,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
           lastUpdated: reply.lastUpdated,
           freshness: reply.freshness,
         };
-        setMessages((old) => [...old, assistant].slice(-60));
+        setMessages((old) => [...old.filter(({ id }) => id !== assistantId), assistant].slice(-60));
       }
       setNotes((n) => n + 1);
       setStatus((old) =>
-        old ? { ...old, busy: false, active_tools: [] } : old,
+        old ? { ...old, busy: false, active_tools: [], lastUpdated: reply.lastUpdated ?? old.lastUpdated, freshness: reply.freshness ?? old.freshness } : old,
       );
       return true;
     } catch (err) {
-      setMessages((old) => old.filter(({ id }) => id !== userId));
+      setMessages((old) => old.filter(({ id }) => id !== userId && id !== assistantId));
       setError(errorText(err));
       return false;
+    } finally {
+      if (streamedTools.current) {
+        streamedTools.current = undefined;
+        setStatus((old) => old ? { ...old, active_tools: [] } : old);
+      }
+      pendingRef.current = false;
+      setPending(false);
+    }
+  }
+  async function changeLanguage(language: Language) {
+    if (busy || pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    try {
+      const result = await api<{ language: Language }>("/api/language", { language });
+      languageRevision.current++;
+      setStatus((old) => old ? { ...old, language: result.language } : old);
+      setError("");
+    } catch (err) {
+      setError(errorText(err));
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -226,6 +292,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         status,
         connected,
         busy,
+        language,
+        changeLanguage,
         error,
         setError,
         models,
@@ -251,4 +319,8 @@ export function useApp() {
   const value = useContext(Context);
   if (!value) throw new Error("AppProvider requerido");
   return value;
+}
+
+export function useLanguage(): Language {
+  return useContext(Context)?.language ?? "es";
 }

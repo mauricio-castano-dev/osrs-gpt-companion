@@ -126,7 +126,6 @@ textarea::placeholder {
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
-  image-rendering: pixelated;
   vertical-align: middle;
 }
 .top-app-bar {
@@ -228,9 +227,13 @@ textarea::placeholder {
 }
 .model-controls select {
   width: auto;
+  min-width: 0;
   max-width: 220px;
   padding: 4px 8px;
   font-size: 10px;
+}
+#language-select {
+  flex: none;
 }
 .model-controls button {
   margin-left: auto;

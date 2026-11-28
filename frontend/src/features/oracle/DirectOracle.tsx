@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+import { useLanguage } from "@/api/AppContext";
 import { useState } from "react";
 import { Section } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
@@ -5,6 +7,7 @@ import { useQuery } from "@/hooks/useQuery";
 import type { GE, Wiki } from "@/types/osrs";
 import { number, relative } from "@/lib/format";
 export function DirectOracle() {
+  const language = useLanguage();
   const [text, setText] = useState(""),
     [mode, setMode] = useState("ge"),
     [query, setQuery] = useState<{
@@ -21,10 +24,10 @@ export function DirectOracle() {
   }
   const stamp = (n?: number | null) =>
     typeof n === "number" && Number.isFinite(new Date(n * 1000).getTime())
-      ? relative(new Date(n * 1000).toISOString())
-      : "sin fecha";
+      ? relative(new Date(n * 1000).toISOString(), language)
+      : t(language, "noDate");
   return (
-    <Section title="Oráculo GE & Wiki" icon="wiki" collapsible open>
+    <Section title={t(language, "oracleTitle")} icon="wiki" collapsible open>
       <form
         id="oracle-form"
         onSubmit={(e) => {
@@ -35,7 +38,7 @@ export function DirectOracle() {
         }}
       >
         <label className="sr-only" htmlFor="oracle-search">
-          Consultar Grand Exchange u OSRS Wiki
+          {t(language, "oracleSearch")}
         </label>
         <input
           id="oracle-search"
@@ -46,60 +49,57 @@ export function DirectOracle() {
             setText(e.target.value);
             reset();
           }}
-          placeholder="Objeto o artículo…"
+          placeholder={t(language, "oraclePlaceholder")}
         />
         <div className="filter-row">
           <select
             id="oracle-mode"
-            aria-label="Modo de consulta"
+            aria-label={t(language, "queryMode")}
             value={mode}
             onChange={(e) => {
               setMode(e.target.value);
               reset();
             }}
           >
-            <option value="ge">Precios GE</option>
-            <option value="wiki">OSRS Wiki</option>
+            <option value="ge">{t(language, "geMode")}</option>
+            <option value="wiki">{t(language, "wikiName")}</option>
           </select>
           <Button id="oracle-submit" type="submit" disabled={loading}>
-            Consultar
+            {t(language, "query")}
           </Button>
         </div>
       </form>
       <div id="oracle-results" className="result-stack" role="status">
         {!query ? (
           <p className="muted">
-            Consulta precios en vivo del Grand Exchange o extractos de la OSRS
-            Wiki al instante.
+            {t(language, "oraclePrompt")}
           </p>
         ) : loading ? (
-          <p>Consultando OSRS Wiki…</p>
+          <p>{t(language, "wikiLoading")}</p>
         ) : error ? (
           <p>{error}</p>
         ) : data && "matches" in data ? (
           <>
             {!data.matches.length && (
-              <p>Sin coincidencias en Grand Exchange.</p>
+              <p>{t(language, "noGeResults")}</p>
             )}
             {data.matches.map((item, i) => (
               <article className="oracle-card" key={i}>
                 <strong>{item.name}</strong>
                 <p>
-                  Compra inst.: {number(item.high)} GP · Venta inst.:{" "}
-                  {number(item.low)} GP
+                  {t(language, "geInstant", { high: number(item.high), low: number(item.low) })}
                 </p>
                 <small>
-                  Límite 4h: {number(item.limit)} · High Alch:{" "}
-                  {number(item.highalch)} GP
+                  {t(language, "geLimit", { limit: number(item.limit), alch: number(item.highalch) })}
                 </small>
                 <small>
-                  Compra: {stamp(item.highTime)} · Venta: {stamp(item.lowTime)}
+                  {t(language, "geTime", { buy: stamp(item.highTime), sell: stamp(item.lowTime) })}
                 </small>
               </article>
             ))}
             {!!data.matches.length && (
               <p className="muted">
-                Precios observados; no son ofertas garantizadas.
+                {t(language, "observedPrices")}
               </p>
             )}
           </>
@@ -120,10 +120,10 @@ export function DirectOracle() {
                   {item.title}
                 </a>
               ))}
-            {!data.results.length && <p>Sin resultados en OSRS Wiki.</p>}
+            {!data.results.length && <p>{t(language, "noWikiResults")}</p>}
             {data.truncated && (
               <p className="muted">
-                Extracto abreviado; consulta la página para ver el detalle.
+                {t(language, "truncatedExtract")}
               </p>
             )}
           </>

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { useApp } from "@/api/AppContext";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -9,13 +10,13 @@ import { number } from "@/lib/format";
 import { cachedProgress } from "./cache";
 import { ProgressResults } from "./ProgressResults";
 const quick = [
-  ["En curso", "quests", "in_progress"],
-  ["Misiones pendientes", "quests", "incomplete"],
-  ["Misiones completadas", "quests", "completed"],
-  ["Diarios pendientes", "diaries", "incomplete"],
-];
+  ["inProgress", "quests", "in_progress"],
+  ["pendingQuests", "quests", "incomplete"],
+  ["completedQuests", "quests", "completed"],
+  ["pendingDiaries", "diaries", "incomplete"],
+] as const;
 export function ProgressExplorer() {
-  const { status, connected } = useApp();
+  const { language, status, connected } = useApp();
   const [search, setSearch] = useState(""),
     [category, setCategory] = useState("all"),
     [filter, setFilter] = useState("all");
@@ -32,9 +33,9 @@ export function ProgressExplorer() {
   const data = result.data || fallback;
   const summary = connected && status?.quests.ok ? status.quests : null;
   return (
-    <Section title="Misiones & Logros" icon="quests" collapsible open>
+    <Section title={t(language, "questsAndAchievements")} icon="quests" collapsible open>
       <label className="sr-only" htmlFor="progress-search">
-        Filtrar misiones, diarios o logros de combate
+        {t(language, "progressSearch")}
       </label>
       <input
         id="progress-search"
@@ -42,7 +43,7 @@ export function ProgressExplorer() {
         maxLength={100}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Buscar misión, región o jefe…"
+        placeholder={t(language, "progressPlaceholder")}
       />
       <div className="quick-filters">
         {quick.map(([label, cat, state]) => (
@@ -57,42 +58,41 @@ export function ProgressExplorer() {
               setFilter(state);
             }}
           >
-            {label}
+            {t(language, label)}
           </Button>
         ))}
       </div>
       <div className="filter-row">
         <select
           id="progress-category"
-          aria-label="Categoría de progreso"
+          aria-label={t(language, "progressCategory")}
           value={category}
           onChange={(e) => setCategory(e.target.value)}
         >
-          <option value="all">Todo</option>
-          <option value="quests">Misiones</option>
-          <option value="diaries">Diarios</option>
-          <option value="combat_achievements">Combat Achievements</option>
+          <option value="all">{t(language, "all")}</option>
+          <option value="quests">{t(language, "quests")}</option>
+          <option value="diaries">{t(language, "diaries")}</option>
+          <option value="combat_achievements">{t(language, "combatAchievements")}</option>
         </select>
         <select
           id="progress-status"
-          aria-label="Estado de progreso"
+          aria-label={t(language, "progressStatus")}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          <option value="all">Todos los estados</option>
-          <option value="in_progress">En curso</option>
-          <option value="incomplete">Pendientes</option>
-          <option value="completed">Completados</option>
+          <option value="all">{t(language, "allStates")}</option>
+          <option value="in_progress">{t(language, "inProgress")}</option>
+          <option value="incomplete">{t(language, "pendingPlural")}</option>
+          <option value="completed">{t(language, "completedPlural")}</option>
         </select>
       </div>
       <div id="progress-results" role="status" className="result-stack">
         {!active ? (
           <p className="muted">
-            Escribe o elige un filtro para consultar misiones, diarios o logros
-            de combate.
+            {t(language, "progressPrompt")}
           </p>
         ) : result.loading ? (
-          <p>Consultando progreso…</p>
+          <p>{t(language, "progressLoading")}</p>
         ) : data ? (
           <ProgressResults data={data} />
         ) : result.error ? (
@@ -101,10 +101,14 @@ export function ProgressExplorer() {
       </div>
       <div id="quest-progress" className="summary-line">
         {summary
-          ? `${number(summary.finished_count)} completadas · ${number(summary.in_progress_count)} en curso · ${number(summary.not_started_count)} pendientes`
-          : "Progreso no disponible."}
+          ? t(language, "questCounts", {
+              finished: number(summary.finished_count),
+              active: number(summary.in_progress_count),
+              pending: number(summary.not_started_count),
+            })
+          : t(language, "progressUnavailable")}
       </div>
-      <Section title="Achievement Diaries" icon="diaries" collapsible>
+      <Section title={t(language, "achievementDiaries")} icon="diaries" collapsible>
         <div id="diary-progress" className="tier-grid">
           {Object.entries(summary?.achievementDiaries || {}).map(
             ([region, diary]) => (
@@ -119,7 +123,7 @@ export function ProgressExplorer() {
           )}
         </div>
       </Section>
-      <Section title="Combat Achievements" icon="combat" collapsible>
+      <Section title={t(language, "combatAchievements")} icon="combat" collapsible>
         <div id="combat-progress" className="tier-grid">
           {Object.entries(summary?.combatAchievements?.tiers || {}).map(
             ([tier, counts]) => (

@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+import { useApp } from "@/api/AppContext";
 import { useEffect, useState } from "react";
 import {
   Drawer,
@@ -17,6 +19,7 @@ export function BankDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { language } = useApp();
   const [mounted, setMounted] = useState(false),
     [search, set] = useState("");
   useEffect(() => setMounted(true), []);
@@ -27,7 +30,7 @@ export function BankDrawer({
   const body = (
     <>
       <label className="sr-only" htmlFor="bank-search">
-        Buscar objetos del banco e inventario
+        {t(language, "bankSearch")}
       </label>
       <input
         id="bank-search"
@@ -35,22 +38,24 @@ export function BankDrawer({
         type="search"
         value={search}
         onChange={(e) => set(e.target.value)}
-        placeholder="Buscar por nombre o ID…"
+        placeholder={t(language, "bankPlaceholder")}
       />
       <div id="bank-results" aria-live="polite" className="result-stack">
         {!q ? (
           <p className="muted">
-            Escribe para buscar objetos en tu banco o inventario.
+            {t(language, "bankPrompt")}
           </p>
         ) : result.loading ? (
-          <p>Buscando…</p>
+          <p>{t(language, "searching")}</p>
         ) : result.error ? (
           <p role="alert">{result.error}</p>
         ) : result.data?.ok ? (
           <>
             <h3>
-              Banco · {number(result.data.bank?.total_matches)} de{" "}
-              {number(result.data.bank?.bank_total_items)} objetos
+              {t(language, "bankCount", {
+                matches: number(result.data.bank?.total_matches),
+                total: number(result.data.bank?.bank_total_items),
+              })}
             </h3>
             {result.data.bank?.items?.map((item, i) => (
               <p className="data-row" key={i}>
@@ -59,9 +64,9 @@ export function BankDrawer({
               </p>
             ))}
             {result.data.bank?.truncated && (
-              <p className="muted">Primeras 30 coincidencias.</p>
+              <p className="muted">{t(language, "bankTruncated")}</p>
             )}
-            <h3>Inventario</h3>
+            <h3>{t(language, "inventory")}</h3>
             {result.data.inventory?.map((item, i) => (
               <p className="data-row" key={i}>
                 <span>{item.name}</span>
@@ -69,14 +74,14 @@ export function BankDrawer({
               </p>
             ))}
             {!result.data.bank?.total_matches &&
-              !result.data.inventory?.length && <p>Sin coincidencias.</p>}
+              !result.data.inventory?.length && <p>{t(language, "noMatches")}</p>}
           </>
         ) : (
-          <p>Instantánea no disponible.</p>
+          <p>{t(language, "snapshotUnavailable")}</p>
         )}
       </div>
       <Button variant="outline" onClick={() => onOpenChange(false)}>
-        Cerrar banco
+        {t(language, "closeBank")}
       </Button>
     </>
   );
@@ -85,16 +90,16 @@ export function BankDrawer({
   if (!mounted)
     return (
       <section hidden>
-        <h2>Banco & Inventario</h2>
+        <h2>{t(language, "bankInventory")}</h2>
         {body}
       </section>
     );
   return (
     <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
       <DrawerContent className="bank-sheet">
-        <DrawerTitle>Banco & Inventario</DrawerTitle>
+        <DrawerTitle>{t(language, "bankInventory")}</DrawerTitle>
         <DrawerDescription>
-          Busca objetos disponibles en tu banco o inventario.
+          {t(language, "bankDescription")}
         </DrawerDescription>
         {body}
       </DrawerContent>

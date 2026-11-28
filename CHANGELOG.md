@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.10.0 — 2026-11-28
+
+- Refinamiento de los 39 sprites SVG originales (`data:image/svg+xml`, `viewBox="0 0 24 24"` y contornos oscuros `#090d16` sobre 45 selectores `.icon-*` con alias) en `frontend/src/styles/sprites.css`, retirando `image-rendering: pixelated` en `globals.css`, con cero etiquetas `<img>` y CSP intacta.
+- Streaming de tokens en vivo mediante SSE en `POST /api/chat/stream` (`text/event-stream; charset=utf-8` con eventos `delta`, `tool`, `done` y `error` sanitizado; validación de origen/Host/Sec-Fetch-Site/CSRF, payload y bloqueo no bloqueante `409` antes de abrir cabeceras SSE; limpieza de `active_tools` y liberación del lock en `finally`), `on_delta` sobre `response.output_text.delta` en `inference.py`, y respaldo automático del frontend a `POST /api/chat` ante `404`/`405`.
+- Soporte multiidioma para interfaz React y respuestas del agente en español (`es`), inglés (`en`) y portugués de Brasil (`pt-BR`): catálogo `frontend/src/lib/i18n.ts`, selector `#language-select` en `TopAppBar.tsx`, endpoint `POST /api/language` (con CSRF y bloqueo `409`), persistencia atómica en `.auth/settings.json`, exposición de `language` en `GET /api/status` y directivas de idioma `LANGUAGE_DIRECTIVES` en `inference.py` conservando `es` por defecto y el protocolo SIWC.
+- Versión `0.10.0` en `pyproject.toml`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **106 pruebas Python**, **19 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.9.0 — 2026-11-28
 
 - Persistencia multi-conversación local en `memories.sqlite3` (`chat_threads` y `chat_messages` con `PRAGMA foreign_keys = ON`, borrado en cascada `ON DELETE CASCADE`, retención de hasta 60 mensajes por hilo, envío de los últimos 12 al modelo, restauración del hilo más reciente al iniciar y título automático a partir del primer mensaje).

@@ -44,8 +44,9 @@ retrieved by the model are sent as context for those requests. Character tools
 send filtered results, never the full JSON. Wiki queries and item names are sent
 to the public OSRS Wiki APIs.
 
-This translates the documentation. The console commands, interface messages,
-and the agent's current default language remain Spanish.
+This translates the documentation. The web interface and agent replies support
+`es`, `en`, and `pt-BR` via `#language-select` (`POST /api/language`, saved in
+`.auth/settings.json`), while console commands and the default language remain Spanish.
 
 ## 🚀 Quick start
 
@@ -287,7 +288,7 @@ external CORS. Do not expose this desktop interface through port forwarding.
 
 | Local endpoint | Action |
 | --- | --- |
-| `GET /api/status` | Filtered RAM state, model, path, and relative age; no inference. |
+| `GET /api/status` | Filtered RAM state, model, `language`, path, and relative age; no inference. |
 | `GET /api/memories` | Latest 30 notes; `?q=...` returns up to eight FTS5 matches. |
 | `POST /api/memories` | Save `{ "tema": "...", "contenido": "..." }`, with CSRF. |
 | `GET /api/ge?q=...` | Direct GE prices, no model call. |
@@ -298,6 +299,8 @@ external CORS. Do not expose this desktop interface through port forwarding.
 | `POST /api/conversations` | Create a new persistent conversation thread, with CSRF. |
 | `POST /api/conversations/select` | Switch the active thread (`{ "id": 1 }`) and reload its RAM context. |
 | `POST` / `DELETE /api/conversations/delete` | Delete a thread and cascade-delete its messages (`{ "id": 1 }`), with CSRF. |
+| `POST /api/language` | Save `{ "language": "es" \| "en" \| "pt-BR" }` to `.auth/settings.json`, with CSRF and `409` lock. |
+| `POST /api/chat/stream` | Send `{ "message": "..." }` over SSE (`delta`, `tool`, `done`, `error`); frontend falls back to `POST /api/chat` on `404`/`405`. |
 | `POST /api/chat` | Send `{ "message": "..." }`; receive the reply, used tools, `metrics`, `thread`, and report age. |
 
 Chat history is serialized with a lock; a second simultaneous query returns 409.
@@ -317,10 +320,7 @@ Achievement tiers, and highlighted KC. Missing data is reported without invented
 values; unavailable snapshots do not expose old values as current. Tabs support
 arrow keys, Home, and End.
 
-During a query, `GET /api/status` exposes `busy` and `active_tools`. Fast 600 ms polling during a turn updates the chat indicator with tools whose execution has completed.
-This is not token streaming or a notification that a tool has just started:
-it uses the post-execution callback. Progress clears on completion, failure, or
-history reset; the final response keeps its tool chips.
+During a query, `POST /api/chat/stream` streams live reply text (`delta`) and post-execution `tool` events via SSE, while `GET /api/status` (polled every 600 ms during turns) exposes `busy` and `active_tools` to keep the HUD in sync and support the `POST /api/chat` fallback. Progress clears on completion, failure, or history reset; the final response keeps its tool chips.
 
 Chat groups `-`, `*`, or numbered items into HTML lists, recognizes `#`/`##`/`###`
 headings, preserves code blocks, and skips redundant blank lines. Rendering uses
@@ -444,6 +444,14 @@ when available; missing values appear as «—». They are not guaranteed offers
 Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wiki
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
+
+### Refined 24×24 sprites, live SSE streaming, and i18n (0.10.0)
+
+`frontend/src/styles/sprites.css` refines the **39 original SVG sprites** (`data:image/svg+xml`, `viewBox="0 0 24 24"`, dark `#090d16` outlines across 45 `.icon-*` selectors with aliases) and removes `image-rendering: pixelated` from `globals.css`, keeping zero `<img>` tags and the CSP intact.
+
+`POST /api/chat/stream` streams live tokens from `response.output_text.delta` in `inference.py` over SSE (`text/event-stream; charset=utf-8` with `delta`, `tool`, persisted `done` carrying `tools_used`/`metrics`/`thread_id`/`threads`, and sanitized `error` events). It validates origin, CSRF, payload, and the non-blocking `409` lock before sending SSE headers, then clears `active_tools` and releases the lock in `finally`. If the server returns `404` or `405`, the frontend automatically falls back to `POST /api/chat`.
+
+Both the React UI and model replies support **es**, **en**, and **pt-BR** via `#language-select` (`frontend/src/lib/i18n.ts`), `POST /api/language` (CSRF-protected and `409`-locked), atomic persistence in `.auth/settings.json`, `language` exposure in `GET /api/status`, and `LANGUAGE_DIRECTIVES` in `inference.py`, preserving Spanish as the default and keeping the SIWC protocol unchanged.
 
 ### Persistent conversations, inline note editing, and metrics (0.9.0)
 
@@ -605,7 +613,7 @@ osrs-gpt-companion/
 | --- | --- |
 | `.auth/host.json` | Persistent installation identifier. |
 | `.auth/profile.dpapi` | Credentials encrypted for the current Windows user. |
-| `.auth/settings.json` | Last valid state path and model explicitly selected through CLI; written atomically. |
+| `.auth/settings.json` | Last valid state path, model, and language (`es`, `en`, `pt-BR`); written atomically. |
 | `memories.sqlite3` | Persistent goals, preferences, and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
 | Item catalog cache | OSRS Wiki mapping in RAM, expiring after six hours. |
 | `<character_name>.json` | Character Snapshot data in the folder you selected. |
@@ -638,9 +646,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 15 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 19 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 102 tests; its bundle check requires running
+is available. The Python suite has 106 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope

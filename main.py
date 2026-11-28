@@ -34,6 +34,9 @@ def print_freshness(monitor):
     print('\033[90m' + text + '\033[0m' if supports_ansi() else text)
 
 
+SUPPORTED_LANGUAGES = ('es', 'en', 'pt-BR')
+
+
 def load_settings():
     """Ignora configuracion rota o campos desconocidos, sin alterar credenciales."""
     try:
@@ -45,6 +48,8 @@ def load_settings():
         if not isinstance(data, dict):
             return {}
         settings = {}
+        if data.get('language') in SUPPORTED_LANGUAGES:
+            settings['language'] = data['language']
         model = data.get('model')
         if isinstance(model, str) and model.strip() and len(model) <= 200 and not any(ord(c) < 32 for c in model):
             settings['model'] = model
@@ -58,7 +63,7 @@ def load_settings():
         return {}
 
 
-def save_settings(*, state_file=None, model=None):
+def save_settings(*, state_file=None, model=None, language=None):
     """El llamador valida el JSON con el monitor y el modelo contra el catalogo."""
     settings = load_settings()
     if state_file is not None:
@@ -70,6 +75,10 @@ def save_settings(*, state_file=None, model=None):
         if not isinstance(model, str) or not model.strip() or len(model) > 200 or any(ord(c) < 32 for c in model):
             raise ValueError('Modelo invalido.')
         settings['model'] = model
+    if language is not None:
+        if language not in SUPPORTED_LANGUAGES:
+            raise ValueError('Idioma invalido.')
+        settings['language'] = language
     atomic_write(AUTH_DIR / 'settings.json', json.dumps(settings, ensure_ascii=False).encode('utf-8'))
 
 

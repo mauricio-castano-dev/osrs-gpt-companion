@@ -1,3 +1,5 @@
+import type { Language } from "@/lib/i18n";
+
 export interface Item {
   name?: string;
   itemId?: number;
@@ -110,6 +112,7 @@ export interface WindowState {
   height?: number;
 }
 export interface Status {
+  language?: Language;
   window?: WindowState;
   stats: Stats;
   items: Items;

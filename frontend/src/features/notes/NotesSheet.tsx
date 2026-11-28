@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { api, errorText } from "@/api/client";
@@ -8,7 +9,7 @@ import { Section } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import type { Memory } from "@/types/osrs";
 export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
-  const { busy, notesRevision } = useApp();
+  const { language, busy, notesRevision } = useApp();
   const [topic, setTopic] = useState(""),
     [text, setText] = useState(""),
     [search, setSearch] = useState(""),
@@ -36,7 +37,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
       setTopic((old) => (old === draft.tema ? "" : old));
       setText((old) => (old === draft.contenido ? "" : old));
       setFeedback(
-        value.duplicate ? "La nota ya estaba guardada." : "Nota guardada.",
+        value.duplicate ? t(language, "duplicateNote") : t(language, "savedNote"),
       );
       setRevision((n) => n + 1);
     } catch (err) {
@@ -57,14 +58,14 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
         { id, tema, contenido },
       );
       if (result.duplicate) {
-        setFailure("Ya existe otra nota con ese tema y contenido.");
+        setFailure(t(language, "duplicateEdit"));
       } else if (result.updated) {
         setDraft(null);
-        setFeedback("Cambios guardados.");
+        setFeedback(t(language, "savedChanges"));
         setRevision((n) => n + 1);
       } else {
         setDraft(null);
-        setFailure("La nota ya no está disponible.");
+        setFailure(t(language, "missingNote"));
         setRevision((n) => n + 1);
       }
     } catch (err) {
@@ -82,9 +83,9 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
     }
   }
   return (
-    <Section title={`Notas y objetivos (${data?.memories.length || 0})`} icon="memory" collapsible open className="notes-sheet">
+    <Section title={t(language, "notesTitle", { count: data?.memories.length || 0 })} icon="memory" collapsible open className="notes-sheet">
       <p className="muted">
-        Objetivos, bloqueos y notas de la cuenta guardados localmente en tu equipo.
+        {t(language, "notesDescription")}
       </p>
       <form
         id="memory-form"
@@ -94,36 +95,36 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
         }}
       >
         <label className="sr-only" htmlFor="memory-topic">
-          Tema de la nota
+          {t(language, "noteTopic")}
         </label>
         <input
           id="memory-topic"
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           maxLength={200}
-          placeholder="Tema de la nota…"
+          placeholder={t(language, "noteTopicPlaceholder")}
           required
         />
         <label className="sr-only" htmlFor="memory-text">
-          Contenido de la nota
+          {t(language, "noteContent")}
         </label>
         <textarea
           id="memory-text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={8000}
-          placeholder="Escribe una nota u objetivo…"
+          placeholder={t(language, "notePlaceholder")}
           required
         />
         <Button id="memory-save" disabled={busy || saving} type="submit">
-          {saving ? "Guardando…" : "Guardar nota"}
+          {saving ? t(language, "saving") : t(language, "saveNote")}
         </Button>
       </form>
       <p role="status" className="muted">
         {feedback}
       </p>
       <label className="sr-only" htmlFor="memory-search">
-        Buscar notas guardadas
+        {t(language, "searchNotes")}
       </label>
       <input
         id="memory-search"
@@ -131,19 +132,19 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
         maxLength={300}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Filtrar notas guardadas…"
+        placeholder={t(language, "filterNotes")}
       />
       {(failure || error) && <p role="alert">{failure || error}</p>}
       <div id="memories">
         {loading ? (
-          <p>Buscando…</p>
+          <p>{t(language, "searching")}</p>
         ) : (
           data?.memories.map((note) => (
             <article className="memory-card" key={note.id}>
               <div>
                 <strong>{note.tema}</strong>
                 <p>{note.contenido}</p>
-                <small>MEMORIA #{note.id}</small>
+                <small>{t(language, "noteId", { id: note.id })}</small>
                 {draft?.id === note.id && (
                   <form
                     className="memory-edit-form"
@@ -153,7 +154,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
                     }}
                   >
                     <input
-                      aria-label="Editar tema de la nota"
+                      aria-label={t(language, "editNoteTopic")}
                       value={draft.tema}
                       onChange={(e) => setDraft({ ...draft, tema: e.target.value })}
                       maxLength={200}
@@ -161,7 +162,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
                       required
                     />
                     <textarea
-                      aria-label="Editar contenido de la nota"
+                      aria-label={t(language, "editNoteContent")}
                       value={draft.contenido}
                       onChange={(e) => setDraft({ ...draft, contenido: e.target.value })}
                       maxLength={8000}
@@ -169,7 +170,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
                       required
                     />
                     <div className="memory-actions">
-                      <Button type="submit" disabled={busy || saving}>Guardar cambios</Button>
+                      <Button type="submit" disabled={busy || saving}>{t(language, "saveChanges")}</Button>
                       <Button
                         type="button"
                         variant="ghost"
@@ -179,7 +180,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
                           setFailure("");
                         }}
                       >
-                        Cancelar
+                        {t(language, "cancel")}
                       </Button>
                     </div>
                   </form>
@@ -187,7 +188,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
               </div>
               <div className="memory-actions">
                 <Button
-                  aria-label={`Editar memoria ${note.id}: ${note.tema}`}
+                  aria-label={t(language, "editNote", { id: note.id, topic: note.tema })}
                   variant="ghost"
                   disabled={busy || saving}
                   onClick={() => {
@@ -197,10 +198,10 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
                   }}
                 >
                   <Pencil aria-hidden="true" />
-                  Editar
+                  {t(language, "edit")}
                 </Button>
                 <Button
-                aria-label={`Olvidar memoria ${note.id}: ${note.tema}`}
+                  aria-label={t(language, "forgetNote", { id: note.id, topic: note.tema })}
                 variant="ghost"
                 disabled={busy || saving}
                 onClick={() => void remove(note.id)}
@@ -214,8 +215,8 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
         {!loading && data && !data.memories.length && (
           <p className="muted">
             {q
-              ? "Sin notas para esa búsqueda."
-              : "No hay notas guardadas todavía."}
+              ? t(language, "noSearchNotes")
+              : t(language, "noNotes")}
           </p>
         )}
       </div>

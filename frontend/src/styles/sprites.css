@@ -1,167 +1,167 @@
-/* Original pixel sprites: generated from integer SVG paths, no external images. */
+/* Original 24 × 24 SVG sprites with dark outlines. */
 .icon-quests,
 .skill[data-skill="quests"]::before,
 .game-icon,
 .skill::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%2338bdf8%22%20d%3D%22M7%200h2v4h3v2h4v3h-4v2H9v5H7v-5H4V9H0V6h4V4h3z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M7%205h2v2h2v2H9v2H7V9H5V7h2z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23d7a85b%22%20d%3D%22M5%203h13l2%203-2%202v12H6l-3-3%202-3Z%22%2F%3E%3Cpath%20fill%3D%22%23ffe4a3%22%20d%3D%22M8%204h9v12H8Z%22%2F%3E%3Cpath%20fill%3D%22%23995632%22%20d%3D%22M5%2016h14v4H5Z%22%2F%3E%3Cpath%20fill%3D%22%238b572f%22%20d%3D%22M10%207h5m-5%204h5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-attack,
 .icon-stats,
 .skill[data-skill="attack"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M10%201h4v4L7%2012l-3-3z%22%2F%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M12%202h1v2l-7%207-1-1z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M2%208l6%206-2%201-6-6z%22%2F%3E%3Cpath%20fill%3D%22%23b97a38%22%20d%3D%22M3%2011l2%202-3%203-2-2z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ccd8e4%22%20d%3D%22M19%202h3v4L10%2018l-4-4Z%22%2F%3E%3Cpath%20fill%3D%22%23f1f6fc%22%20d%3D%22M19%204%208%2015l2%201L20%206Z%22%2F%3E%3Cpath%20fill%3D%22%23dbad50%22%20d%3D%22M4%2011l9%208-2%202-8-8Z%22%2F%3E%3Cpath%20fill%3D%22%23945732%22%20d%3D%22M5%2016l3%203-4%203-2-2Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-strength,
 .skill[data-skill="strength"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fb923c%22%20d%3D%22M4%203h2V1h2v2h2v1h2v2h2v6h-2v3H5v-3H3V8H1V5h2v3h1z%22%2F%3E%3Cpath%20fill%3D%22%23fed7aa%22%20d%3D%22M6%204h2v4H6zm4%201h2v3h-2z%22%2F%3E%3Cpath%20fill%3D%22%23b45309%22%20d%3D%22M6%2011h6v3H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23d79b62%22%20d%3D%22M4%209h3V5h3V3h3v2h3v1h3v2h2v7l-4%206H8l-2-5-3-3Z%22%2F%3E%3Cpath%20fill%3D%22%23ffd299%22%20d%3D%22M7%209l3%203v-3h10%22%2F%3E%3Cpath%20fill%3D%22%23a6613b%22%20d%3D%22M8%2017h10v4H8Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-defence,
 .skill[data-skill="defence"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M2%201h12v8h-2v3l-4%204-4-4V9H2z%22%2F%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M4%203h8v5h-1v3l-3%203-3-3V8H4z%22%2F%3E%3Cpath%20fill%3D%22%23e0f2fe%22%20d%3D%22M7%204h2v7H7z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23799fb5%22%20d%3D%22M3%204l9-2%209%202v8c0%205-6%209-9%2010-3-1-9-5-9-10Z%22%2F%3E%3Cpath%20fill%3D%22%23cfe7ee%22%20d%3D%22M6%206l6-1%206%201v6c0%203-3%206-6%208-3-2-6-5-6-8Z%22%2F%3E%3Cpath%20fill%3D%22%2347738c%22%20d%3D%22M12%206h2v11l-2%202Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-ranged,
 .skill[data-skill="ranged"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23b97a38%22%20d%3D%22M3%201h3v2h3v2h2v6H9v2H6v2H3v-2h2v-2h3V5H5V3H3z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M4%202h1v12H4zm1%205h8v2H5zm7-2h2v2h2v2h-2v2h-2z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23c18a4d%22%20d%3D%22M5%203c15%201%2015%2017%200%2018l2-4c9-1%209-9%200-10Z%22%2F%3E%3Cpath%20fill%3D%22%23ecdcab%22%20d%3D%22M5%204l2%208-2%208m2-8h12%22%2F%3E%3Cpath%20fill%3D%22%23d9e6ed%22%20d%3D%22M17%208l5%204-5%204Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-prayer,
 .skill[data-skill="prayer"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M7%200h2v4h3v2h4v3h-4v2H9v5H7v-5H4V9H0V6h4V4h3z%22%2F%3E%3Cpath%20fill%3D%22%23e0f2fe%22%20d%3D%22M7%205h2v2h2v2H9v2H7V9H5V7h2z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23f8d35f%22%20d%3D%22M10%202h4v6h6v4h-6v10h-4V12H4V8h6Z%22%2F%3E%3Cpath%20fill%3D%22%23fff0b0%22%20d%3D%22M11%204h1v16m-6-10h12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-magic,
 .skill[data-skill="magic"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23c084fc%22%20d%3D%22M7%201h3v4h1v3h2v3h2v3H0v-3h2V8h2V5h2z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M3%2010h9v2H3z%22%2F%3E%3Cpath%20fill%3D%22%23e9d5ff%22%20d%3D%22M8%204h2v2H8z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%2355a2dc%22%20d%3D%22M12%202l3%207%207%203-7%203-3%207-3-7-7-3%207-3Z%22%2F%3E%3Cpath%20fill%3D%22%23d3f0ff%22%20d%3D%22M12%206l2%204%204%202-4%202-2%204-2-4-4-2%204-2Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-runecraft,
 .skill[data-skill="runecraft"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M4%201h8v2h2v10h-2v2H3v-2H1V4h3z%22%2F%3E%3Cpath%20fill%3D%22%2338bdf8%22%20d%3D%22M7%203h3v3h2v3h-2v4H7v-3H4V7h3z%22%2F%3E%3Cpath%20fill%3D%22%23f1f5f9%22%20d%3D%22M7%206h2v3H7z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23a8a399%22%20d%3D%22M6%203l11-1%205%206-2%2011-9%203-8-5-1-8Z%22%2F%3E%3Cpath%20fill%3D%22%23e3dbca%22%20d%3D%22M7%205l9-1%204%205-2%208-7%203-6-4-1-6Z%22%2F%3E%3Cpath%20fill%3D%22%23c74134%22%20d%3D%22M13%205l-6%208h5l-1%206%207-9h-6Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-construction,
 .skill[data-skill="construction"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M1%2011l9-9%204%204-9%209z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M3%209l8-8%204%204-1%202-2-1-1%202-2-1-1%202-2-1-1%202z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M0%2011l3-2%203%203-3%203H0z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%239c633f%22%20d%3D%22M3%209h18v9H3Z%22%2F%3E%3Cpath%20fill%3D%22%23dfab73%22%20d%3D%22M2%206h20v8H2Z%22%2F%3E%3Cpath%20fill%3D%22%23f6ca93%22%20d%3D%22M5%209h10m2%200h2M4%2017h10%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-hitpoints,
 .skill[data-skill="hitpoints"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fb7185%22%20d%3D%22M1%203h2V1h4v2h2V1h4v2h2v6h-2v2h-2v2H9v2H7v-2H5v-2H3V9H1z%22%2F%3E%3Cpath%20fill%3D%22%23fecdd3%22%20d%3D%22M3%203h3v2H3z%22%2F%3E%3Cpath%20fill%3D%22%23be123c%22%20d%3D%22M11%208h3v2h-2v2h-2v2H8v-2h2z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23d8303f%22%20d%3D%22M12%206C7-1%201%204%202%2010c1%205%206%209%2010%2012%204-3%209-7%2010-12%201-6-5-11-10-4Z%22%2F%3E%3Cpath%20fill%3D%22%23ff8b86%22%20d%3D%22M5%209c0-3%203-4%205-2m-5%204%202%203%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-agility,
 .skill[data-skill="agility"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%2393c5fd%22%20d%3D%22M4%201h4v7h3v2h4v4H2v-4h2z%22%2F%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M1%2013h14v2H1z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M0%203h4v2H1zm0%203h4v2H2z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M5%207h3v2H5z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23e7b775%22%20d%3D%22M13%202h4v4h-4Z%22%2F%3E%3Cpath%20fill%3D%22%23e5d4a2%22%20d%3D%22M12%207l4%201%202%204h4v3h-6l-2-3-3%204%204%204-2%202-6-5%202-5-3%202H2v-3h4Z%22%2F%3E%3Cpath%20fill%3D%22%2383a7b9%22%20d%3D%22M8%2016l1%203-4%203H2v-2Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-herblore,
 .skill[data-skill="herblore"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M5%201h6v2h-1v4l4%204v3H2v-3l4-4V3H5z%22%2F%3E%3Cpath%20fill%3D%22%234ade80%22%20d%3D%22M5%209h6l2%203v1H3v-1z%22%2F%3E%3Cpath%20fill%3D%22%23bbf7d0%22%20d%3D%22M5%2010h2v2H5z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%2368a244%22%20d%3D%22M3%2020C6%2013%2014%206%2021%203l-2%206%202%202-6%203%201%202-7%202-3%204Z%22%2F%3E%3Cpath%20fill%3D%22%23b5db65%22%20d%3D%22M5%2020%2018%207m-8%208v-4m3%201h4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-thieving,
 .skill[data-skill="thieving"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23c084fc%22%20d%3D%22M2%203h12v2h2v5h-2v3H2v-3H0V5h2z%22%2F%3E%3Cpath%20fill%3D%22%231e1b4b%22%20d%3D%22M2%205h5v4H2zm7%200h5v4H9z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M3%206h2v1H3zm7%200h2v1h-2z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ad8057%22%20d%3D%22M9%204l2-2%204%201%201%204-3%204%201%205%204%202%202%204H4l1-5%204-2%201-5-4-2-2%201-2-2%203-4Z%22%2F%3E%3Cpath%20fill%3D%22%23ecc48b%22%20d%3D%22M9%208l4-3m-6%2013h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-crafting,
 .skill[data-skill="crafting"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M4%201h8l4%205-8%2010L0%206z%22%2F%3E%3Cpath%20fill%3D%22%23e0f2fe%22%20d%3D%22M4%202h3L4%206H1z%22%2F%3E%3Cpath%20fill%3D%22%230284c7%22%20d%3D%22M8%206h7L8%2015z%22%2F%3E%3Cpath%20fill%3D%22%2338bdf8%22%20d%3D%22M7%202h4l3%203H5z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23b77b48%22%20d%3D%22M5%2019l6-9%203%202-6%2010Z%22%2F%3E%3Cpath%20fill%3D%22%23cbd7df%22%20d%3D%22M9%208l4-6%208%205-1%203-4-1-3%204Z%22%2F%3E%3Cpath%20fill%3D%22%23f0ccb0%22%20d%3D%22M13%205l5%203%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-fletching,
 .skill[data-skill="fletching"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M1%2013L13%201l2%202L3%2015z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M9%201h6v6l-2-1-3-3z%22%2F%3E%3Cpath%20fill%3D%22%234ade80%22%20d%3D%22M1%208h2v3h3v2H1z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ae794c%22%20d%3D%22M3%2019%2017%205l2%202L5%2021Z%22%2F%3E%3Cpath%20fill%3D%22%23d8e6ee%22%20d%3D%22M14%204l8-2-2%208-2-3Z%22%2F%3E%3Cpath%20fill%3D%22%237bb172%22%20d%3D%22M3%2014l5-2-1%205-5%204Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-slayer,
 .icon-combat,
 .skill[data-skill="slayer"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M4%201h8v2h2v7h-3v4H5v-4H2V3h2z%22%2F%3E%3Cpath%20fill%3D%22%230f172a%22%20d%3D%22M4%204h3v3H4zm5%200h3v3H9zm-2%204h2v2H7z%22%2F%3E%3Cpath%20fill%3D%22%23fb7185%22%20d%3D%22M5%2011h2v2H5zm4%200h2v2H9z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23e4d7b2%22%20d%3D%22M5%208V5l4-3h7l4%204v9l-4%203v3H8v-3l-3-3Z%22%2F%3E%3Cpath%20fill%3D%22%23172233%22%20d%3D%22M7%2010h4v4H7Zm7%200h4v4h-4Zm-3%206h3v2h-3Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-hunter,
 .skill[data-skill="hunter"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fb923c%22%20d%3D%22M5%208h6v2h2v4H3v-4h2zM0%205h3v4H0zm4-4h3v4H4zm5%200h3v4H9zm4%204h3v4h-3z%22%2F%3E%3Cpath%20fill%3D%22%23fed7aa%22%20d%3D%22M6%2010h4v2H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23caa376%22%20d%3D%22M3%2017l3-9h12l3%209-3%204H6Z%22%2F%3E%3Cpath%20fill%3D%22%23769452%22%20d%3D%22M5%2010l1-5%205-3%207%203%201%205-7%203Z%22%2F%3E%3Cpath%20fill%3D%22%23edd39a%22%20d%3D%22M7%2016h10l-2%205H9Z%22%2F%3E%3Cpath%20fill%3D%22%238d613b%22%20d%3D%22M12%2011v8m-6-5h12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-mining,
 .skill[data-skill="mining"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M4%2014l8-12%202%202-8%2012z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M1%204V2h8v1h4v2h2v4h-2V6h-3V4H5v1H1z%22%2F%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M1%205h4V4h5v1h3v2h-2V6H5v1H1z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ae7445%22%20d%3D%22M3%2020%2016%206l3%203L6%2022Z%22%2F%3E%3Cpath%20fill%3D%22%23aebdcd%22%20d%3D%22M3%208l4-4%207-2%205%202%203%204v5l-4-4-4-3-5%201-4%203Z%22%2F%3E%3Cpath%20fill%3D%22%23e8f0f7%22%20d%3D%22M7%206l7-2%204%202%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-smithing,
 .skill[data-skill="smithing"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M0%204h15v3h-3v3H8v2h5v3H2v-3h4v-2H3V8H1z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M1%204h14v2H1z%22%2F%3E%3Cpath%20fill%3D%22%23475569%22%20d%3D%22M4%208h7v2H4z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%238b9eae%22%20d%3D%22M2%205h20v4l-5%204h-3v3l5%203v3H5v-3l4-3v-3H6L2%209Z%22%2F%3E%3Cpath%20fill%3D%22%23d5e0e9%22%20d%3D%22M4%206h16v3H4Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-fishing,
 .skill[data-skill="fishing"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M4%204h6v2h2V3h3v10h-3v-3h-2v2H4v-2H2V9H0V7h2V6h2z%22%2F%3E%3Cpath%20fill%3D%22%23e0f2fe%22%20d%3D%22M4%205h5v2H4z%22%2F%3E%3Cpath%20fill%3D%22%230f172a%22%20d%3D%22M3%207h2v2H3z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%2377a8bb%22%20d%3D%22M2%2012l5-5h5l5%203%205-4-1%206%201%206-5-4-5%203H7Z%22%2F%3E%3Cpath%20fill%3D%22%23cadce0%22%20d%3D%22M3%2012h6l4%203m-2-7%204%203%22%2F%3E%3Cpath%20fill%3D%22%23132237%22%20d%3D%22M7%2010h1v1H7Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-cooking,
 .skill[data-skill="cooking"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M2%206h12v6h-2v3H4v-3H2zM0%207h2v4H0zm14%200h2v4h-2z%22%2F%3E%3Cpath%20fill%3D%22%23e2e8f0%22%20d%3D%22M1%204h14v2H1zM6%202h4v2H6z%22%2F%3E%3Cpath%20fill%3D%22%23fb923c%22%20d%3D%22M6%200h1v2H6zm4%200h1v2h-1z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23b17144%22%20d%3D%22M2%2010l6-3%203%201%204-1%207%203-1%207-4%204H7l-4-4Z%22%2F%3E%3Cpath%20fill%3D%22%23e9bc78%22%20d%3D%22M3%2010l8-1%2010%201-3%204H6Z%22%2F%3E%3Cpath%20fill%3D%22%23cbe0e6%22%20d%3D%22M9%206V3m5%203V2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-firemaking,
 .skill[data-skill="firemaking"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fb923c%22%20d%3D%22M7%200h2v4h3v2h2v3h2v4h-3v2H3v-2H0V9h2V6h2v3h2V5h1z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M7%207h2v3h2v4H5v-3h2z%22%2F%3E%3Cpath%20fill%3D%22%23fff7ad%22%20d%3D%22M7%2011h2v3H7z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23e46f2c%22%20d%3D%22M11%202l5%206v4l3-3%202%205-2%205-6%203H8l-5-4%201-6%204-4v5Z%22%2F%3E%3Cpath%20fill%3D%22%23ffd265%22%20d%3D%22M12%2012l4%205-2%204H9l-2-3Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-woodcutting,
 .skill[data-skill="woodcutting"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%234ade80%22%20d%3D%22M7%200h2v2h2v2h2v2h-2v1h3v2h2v2H0V9h2V7h3V6H3V4h2V2h2z%22%2F%3E%3Cpath%20fill%3D%22%23166534%22%20d%3D%22M3%209h10v2H3z%22%2F%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M6%2011h4v5H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ae7846%22%20d%3D%22M4%2020%2016%206l3%203L7%2022Z%22%2F%3E%3Cpath%20fill%3D%22%23c3cdd9%22%20d%3D%22M13%204l3-2%205%202%201%204-3%205-5-4-3-3Z%22%2F%3E%3Cpath%20fill%3D%22%23f0f5f8%22%20d%3D%22M17%204l3%202-1%204%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-farming,
 .skill[data-skill="farming"]::before,
 #farming .activity::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%238b6849%22%20d%3D%22M7%208h2v8H7z%22%2F%3E%3Cpath%20fill%3D%22%234ade80%22%20d%3D%22M0%202h5v2h2v4H3V6H1zM11%205h5v4h-2v2H9V7h2z%22%2F%3E%3Cpath%20fill%3D%22%23bbf7d0%22%20d%3D%22M2%203h3v2H2zm9%203h3v2h-3z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ae763c%22%20d%3D%22M11%204l5%202v6l-4%203-3%207-2-1%201-8-2-4Z%22%2F%3E%3Cpath%20fill%3D%22%239ec155%22%20d%3D%22M12%206%208%202m5%204%204-4m-5%204-1-5%22%2F%3E%3Cpath%20fill%3D%22%23ecd08e%22%20d%3D%22M8%2010l5%201m-5%204%203%201%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-sailing,
 .skill[data-skill="sailing"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M0%2011h16l-3%204H3z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M8%200h1v11H8zM6%202h1v8H1V8h2V6h2V4h1z%22%2F%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M10%203h2v2h2v4h-4zM0%2015h16v1H0z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23b97b49%22%20d%3D%22M2%2016h20l-4%205H7Z%22%2F%3E%3Cpath%20fill%3D%22%23e6c28a%22%20d%3D%22M11%202h2v15h-2Z%22%2F%3E%3Cpath%20fill%3D%22%23f4e4bf%22%20d%3D%22M14%203l6%2010h-6ZM10%206l-6%208h6Z%22%2F%3E%3Cpath%20fill%3D%22%23559bc1%22%20d%3D%22M3%2022h18%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-head,
 .skill[data-skill="head"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M5%201h6v2h2v3h1v8H2V6h1V3h2z%22%2F%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M5%203h6v3h2v2H9v6H7V8H3V6h2z%22%2F%3E%3Cpath%20fill%3D%22%23334155%22%20d%3D%22M3%209h3v3H3zm7%200h3v3h-3z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M7%200h2v4H7z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23a3b1be%22%20d%3D%22M5%209l2-5%205-2%205%202%202%205v11h-5v-6h-4v6H5Z%22%2F%3E%3Cpath%20fill%3D%22%23e0e7ed%22%20d%3D%22M7%209h10v3H7Z%22%2F%3E%3Cpath%20fill%3D%22%235c7189%22%20d%3D%22M10%205h4v3h-4Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-cape,
 .skill[data-skill="cape"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23c084fc%22%20d%3D%22M4%201h8l3%2014H1z%22%2F%3E%3Cpath%20fill%3D%22%236b21a8%22%20d%3D%22M4%204h2v10H2zm6%200h2l2%2010h-4z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M6%201h4v2H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23aa392f%22%20d%3D%22M8%203h8l1%205%204%2012-6%202-3-2-3%202-6-2%204-12Z%22%2F%3E%3Cpath%20fill%3D%22%23df6751%22%20d%3D%22M9%205h6l1%205-1%208m-6%201%201-9%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-neck,
 .skill[data-skill="neck"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M2%201h2v6h2v2h4V7h2V1h2v7h-2v3H4V8H2z%22%2F%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M6%2010h4v5H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23d6aa51%22%20d%3D%22M5%203l2%208%205%204%205-4%202-8m-14%200h2l2%208%203%202%203-2%202-8h2%22%2F%3E%3Cpath%20fill%3D%22%2367cee4%22%20d%3D%22M12%2012l5%204-5%206-5-6Z%22%2F%3E%3Cpath%20fill%3D%22%23b9f2f7%22%20d%3D%22M10%2016l2-2%202%202-2%203Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-body,
 .icon-equipment,
 .skill[data-skill="body"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M5%201h6v2h3v2h2v5h-4v5H4v-5H0V5h2V3h3z%22%2F%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M7%204h2v10H7zM1%206h2v3H1zm12%200h2v3h-2z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M4%202h8v2H4z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23aebdcb%22%20d%3D%22M7%203l3%202h4l3-2%205%205-3%206-2-1v8H7v-8l-2%201-3-6Z%22%2F%3E%3Cpath%20fill%3D%22%23dae4ed%22%20d%3D%22M7%207l5%203%205-3v5l-5%203-5-3Z%22%2F%3E%3Cpath%20fill%3D%22%23627e95%22%20d%3D%22M8%2017h8v3H8Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-legs,
 .skill[data-skill="legs"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M3%201h10v14H9V7H7v8H3z%22%2F%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M4%203h8v2H4zm0%206h2v5H4zm6%200h2v5h-2z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M3%201h10v2H3z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%2391a4b3%22%20d%3D%22M6%203h12l2%2018h-7l-1-9-1%209H4Z%22%2F%3E%3Cpath%20fill%3D%22%23dce6ed%22%20d%3D%22M7%205h10v4H7Z%22%2F%3E%3Cpath%20fill%3D%22%23546c85%22%20d%3D%22M7%2012l-1%206m11-6%201%206%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-hands,
 .skill[data-skill="hands"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23c4a77d%22%20d%3D%22M3%201h2v5h1V0h2v6h1V1h2v5h1V3h2v10h-2v3H4v-3H2V8H0V5h2v3h1z%22%2F%3E%3Cpath%20fill%3D%22%238b6849%22%20d%3D%22M5%2012h7v3H5z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23a97147%22%20d%3D%22M3%209h3V4h3v5h2V3h3v6h2V5h3v8l-3%204v4H8v-4l-5-4Z%22%2F%3E%3Cpath%20fill%3D%22%23e2b37f%22%20d%3D%22M8%2016h8v4H8Z%22%2F%3E%3Cpath%20fill%3D%22%236c4833%22%20d%3D%22M7%2011l3%202m2-2h6%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-ring,
 .skill[data-skill="ring"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M4%203h8v2h2v7h-2v2H4v-2H2V5h2z%22%2F%3E%3Cpath%20fill%3D%22%230f172a%22%20d%3D%22M5%206h6v5H5z%22%2F%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M6%200h4v4H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23deb058%22%20d%3D%22M12%206c5%200%209%203%209%208s-4%208-9%208-9-3-9-8%204-8%209-8Zm0%205c-3%200-5%201-5%203s2%204%205%204%205-2%205-4-2-3-5-3Z%22%2F%3E%3Cpath%20fill%3D%22%2367c4a7%22%20d%3D%22M8%204l4-2%204%202-1%205h-6Z%22%2F%3E%3Cpath%20fill%3D%22%23d6ffdb%22%20d%3D%22M10%205h4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-coins,
 .icon-ge,
 .skill[data-skill="coins"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M1%207h7v7H1zM7%204h8v10H7zM3%201h8v4H3z%22%2F%3E%3Cpath%20fill%3D%22%23fef08a%22%20d%3D%22M2%207h5v2H2zm6-3h6v2H8zM4%201h6v2H4z%22%2F%3E%3Cpath%20fill%3D%22%23a16207%22%20d%3D%22M2%2011h5v1H2zm6-3h6v1H8zm0%203h6v1H8z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23dca841%22%20d%3D%22M2%2015l3-2h7l3%202v5l-3%202H5l-3-2Z%22%2F%3E%3Cpath%20fill%3D%22%23ebb949%22%20d%3D%22M9%208l3-2h7l3%202v8l-3%202h-7l-3-2Z%22%2F%3E%3Cpath%20fill%3D%22%23ffe09a%22%20d%3D%22M9%208l3-2h7l3%202-3%203h-7ZM2%2015l3-2h7l3%202-3%203H5Z%22%2F%3E%3Cpath%20fill%3D%22%23ad732e%22%20d%3D%22M13%2013h6m-6%202h6M5%2020h6%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-birdhouses,
 .skill[data-skill="birdhouses"]::before,
 #birdhouses .activity::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M2%206h12v9H2z%22%2F%3E%3Cpath%20fill%3D%22%23fb923c%22%20d%3D%22M0%206l8-6%208%206z%22%2F%3E%3Cpath%20fill%3D%22%230f172a%22%20d%3D%22M6%207h4v4H6z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M4%2012h8v1H4z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23b37847%22%20d%3D%22M5%2010h14v10H5Z%22%2F%3E%3Cpath%20fill%3D%22%238f5940%22%20d%3D%22M2%2010%2012%203l10%207-2%203-8-6-8%206Z%22%2F%3E%3Cpath%20fill%3D%22%232e211c%22%20d%3D%22M9%2012h6v5H9Z%22%2F%3E%3Cpath%20fill%3D%22%23e7c17c%22%20d%3D%22M10%2018h4v4h-4Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-bank,
 .icon-bank-tool,
 .skill[data-skill="bank"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23a07149%22%20d%3D%22M1%204h14v11H1z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M0%203h16v3H0zM0%2010h16v2H0zM6%207h4v6H6z%22%2F%3E%3Cpath%20fill%3D%22%2378350f%22%20d%3D%22M2%201h12v2H2z%22%2F%3E%3Cpath%20fill%3D%22%23fef08a%22%20d%3D%22M7%208h2v2H7z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23975e3c%22%20d%3D%22M3%208h18v12H3Z%22%2F%3E%3Cpath%20fill%3D%22%23cc9452%22%20d%3D%22M3%205l3-3h12l3%203v5H3Z%22%2F%3E%3Cpath%20fill%3D%22%23edd18d%22%20d%3D%22M2%209h20v4H2Z%22%2F%3E%3Cpath%20fill%3D%22%23ffc85c%22%20d%3D%22M10%2010h4v6h-4Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-diaries,
 .skill[data-skill="diaries"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%234ade80%22%20d%3D%22M1%201h12v14H1z%22%2F%3E%3Cpath%20fill%3D%22%23bbf7d0%22%20d%3D%22M4%203h10v10H4z%22%2F%3E%3Cpath%20fill%3D%22%23166534%22%20d%3D%22M1%202h2v12H1z%22%2F%3E%3Cpath%20fill%3D%22%2322c55e%22%20d%3D%22M6%205h6v1H6zm0%203h6v1H6zm0%203h4v1H6z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23588f55%22%20d%3D%22M4%204l7-2%209%202v17l-9-2-7%202Z%22%2F%3E%3Cpath%20fill%3D%22%23ece1ba%22%20d%3D%22M6%205l5-1%207%201v12l-7-1-5%201Z%22%2F%3E%3Cpath%20fill%3D%22%23aa7142%22%20d%3D%22M11%205v10M7%208h2m4%200h3m-3%203h3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-memory,
 .icon-save,
 .skill[data-skill="memory"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23c084fc%22%20d%3D%22M4%202h3V0h3v2h3v2h2v7h-2v3H9v2H6v-2H3v-3H1V5h3z%22%2F%3E%3Cpath%20fill%3D%22%23e9d5ff%22%20d%3D%22M6%204h2v3H6zm3%203h3v2H9zm-4%203h3v2H5z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23c88c52%22%20d%3D%22M5%203h14v18H5Z%22%2F%3E%3Cpath%20fill%3D%22%23f2d699%22%20d%3D%22M8%205h9v14H8Z%22%2F%3E%3Cpath%20fill%3D%22%23729c61%22%20d%3D%22M11%205h4v8l-2-2-2%202Z%22%2F%3E%3Cpath%20fill%3D%22%23956649%22%20d%3D%22M5%208H3m2%204H3m2%204H3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-wiki,
 .skill[data-skill="wiki"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M0%202h7v1h2V2h7v12H9v2H7v-2H0z%22%2F%3E%3Cpath%20fill%3D%22%237dd3fc%22%20d%3D%22M1%203h5v9H1zm9%200h5v9h-5z%22%2F%3E%3Cpath%20fill%3D%22%23e0f2fe%22%20d%3D%22M2%205h3v1H2zm9%200h3v1h-3zM2%208h3v1H2zm9%200h3v1h-3z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%236e9da6%22%20d%3D%22M2%205l10%202%2010-2v14l-10%203-10-3Z%22%2F%3E%3Cpath%20fill%3D%22%23eee3bb%22%20d%3D%22M4%207l8%202%208-2v10l-8%202-8-2Z%22%2F%3E%3Cpath%20fill%3D%22%23738491%22%20d%3D%22M12%209v10M6%2011l4%201m4%200%204-1M6%2014l4%201m4%200%204-1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 .icon-recall,
 .skill[data-skill="recall"]::before {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23c084fc%22%20d%3D%22M4%201h8v2h2v9h-2v2H4v-2H2V3h2z%22%2F%3E%3Cpath%20fill%3D%22%23e9d5ff%22%20d%3D%22M4%204h4v2H4z%22%2F%3E%3Cpath%20fill%3D%22%236d28d9%22%20d%3D%22M5%2013h6v2H5z%22%2F%3E%3Cpath%20fill%3D%22%23fbbf24%22%20d%3D%22M3%2015h10v1H3z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20stroke%3D%22%23090d16%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23e5c583%22%20d%3D%22M4%203h12v18H4Z%22%2F%3E%3Cpath%20fill%3D%22%23a57544%22%20d%3D%22M7%207h6m-6%203h5%22%2F%3E%3Cpath%20fill%3D%22%237baec0%22%20d%3D%22M13%2011l5-1%204%204v4l-4%203-4-1-2-3%202-1%202%202%203-1v-2l-2-2-3%201%202%201-6%201v-6Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }

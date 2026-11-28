@@ -1,20 +1,21 @@
+import { t, type TranslationKey } from "@/lib/i18n";
 import { useApp } from "@/api/AppContext";
 import { Section } from "@/components/ui/section";
 import type { Daily } from "@/types/osrs";
 import { number } from "@/lib/format";
-const names: Record<string, string> = {
-  herbBoxes: "Cajas de hierbas",
-  battlestaves: "Battlestaves",
-  sand: "Arena",
-  pureEssence: "Esencia pura",
-  bonemeal: "Bonemeal",
-  dynamite: "Dinamita",
-  ogreArrows: "Flechas de ogro",
-  bowstrings: "Cuerdas de arco",
-  randomRunes: "Runas aleatorias",
+const names: Record<string, TranslationKey> = {
+  herbBoxes: "herbBoxes",
+  battlestaves: "battlestaves",
+  sand: "sand",
+  pureEssence: "pureEssence",
+  bonemeal: "bonemeal",
+  dynamite: "dynamite",
+  ogreArrows: "ogreArrows",
+  bowstrings: "bowstrings",
+  randomRunes: "randomRunes",
 };
 export function DailiesCard() {
-  const { status, connected } = useApp();
+  const { language, status, connected } = useApp();
   const data = connected && status?.stats.ok ? status.stats.dailies || {} : {};
   const entries = Object.entries(data).filter(
     (entry): entry is [string, Daily] =>
@@ -23,20 +24,20 @@ export function DailiesCard() {
       (entry[1] as Daily).unlocked === true,
   );
   return (
-    <Section title="Dailies" icon="diaries" collapsible open>
+    <Section title={t(language, "dailies")} icon="diaries" collapsible open>
       <div id="dailies">
         {entries.map(([name, daily]) => (
           <article
             className={`activity ${daily.claimed === false ? "ready" : "growing"}`}
             key={name}
           >
-            <strong>{Object.hasOwn(names, name) ? names[name] : name}</strong>
+            <strong>{Object.hasOwn(names, name) ? t(language, names[name]) : name}</strong>
             <small>
               {daily.claimed === false
-                ? "Pendiente hoy"
+                ? t(language, "dailyPending")
                 : daily.claimed === true
-                  ? "Reclamado"
-                  : "Sin estado"}
+                  ? t(language, "claimed")
+                  : t(language, "noState")}
               {typeof daily.claimedCount === "number" &&
               typeof daily.max === "number"
                 ? ` · ${number(daily.claimedCount)} / ${number(daily.max)}`
@@ -45,7 +46,7 @@ export function DailiesCard() {
           </article>
         ))}
         {!entries.length && (
-          <p className="muted">No hay dailies desbloqueadas registradas.</p>
+          <p className="muted">{t(language, "noDailies")}</p>
         )}
       </div>
     </Section>

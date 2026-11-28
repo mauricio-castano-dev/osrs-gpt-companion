@@ -74,6 +74,18 @@ anuncies que guardaste una memoria hasta recibir confirmacion.
 '''
 
 
+LANGUAGE_DIRECTIVES = {
+    'es': 'Responde en espanol.',
+    'en': 'Respond in English.',
+    'pt-BR': 'Responda em portugues do Brasil.',
+}
+
+
+def system_prompt(language='es'):
+    return SYSTEM.replace(LANGUAGE_DIRECTIVES['es'],
+                          LANGUAGE_DIRECTIVES.get(language, LANGUAGE_DIRECTIVES['es']), 1)
+
+
 def _usage(resp):
     raw = resp.get('usage')
     if not isinstance(raw, dict):
@@ -87,7 +99,7 @@ def _usage(resp):
     return {key: value for key, value in counts.items() if type(value) is int and value >= 0}
 
 
-def response_round(model, items, usage_out=None):
+def response_round(model, items, usage_out=None, on_delta=None):
     payload = {'model': model, 'store': False, 'stream': True,
                'input': items, 'tools': TOOLS,
                'include': ['reasoning.encrypted_content']}
@@ -107,6 +119,13 @@ def response_round(model, items, usage_out=None):
         response.encoding = 'utf-8'
         for event in sse_events(response.iter_lines(chunk_size=1024, decode_unicode=True)):
             kind = event.get('type')
+            if kind == 'response.output_text.delta' and callable(on_delta):
+                delta = event.get('delta')
+                if isinstance(delta, str) and delta:
+                    try:
+                        on_delta(delta)
+                    except Exception:
+                        pass
             if kind == 'response.completed':
                 resp = event.get('response')
                 output = resp.get('output') if isinstance(resp, dict) else None
@@ -122,18 +141,20 @@ def response_round(model, items, usage_out=None):
     raise CompanionError('Stream interrumpido; no se ejecutaron herramientas de esta respuesta.')
 
 
-def answer(question, model, history, router, on_tool_call=None, on_usage=None):
+def answer(question, model, history, router, on_tool_call=None, on_usage=None, on_delta=None, language='es'):
     start = time.monotonic()
     usage_rounds = []
-    accepts_usage = 'usage_out' in inspect.signature(response_round).parameters
-    items = [{'role': 'system', 'content': SYSTEM}, *history,
+    parameters = inspect.signature(response_round).parameters
+    options = {}
+    if 'usage_out' in parameters:
+        options['usage_out'] = usage_rounds
+    if 'on_delta' in parameters:
+        options['on_delta'] = on_delta
+    items = [{'role': 'system', 'content': system_prompt(language)}, *history,
              {'role': 'user', 'content': question}]
     executed = {}
     for rounds in range(1, 9):
-        if accepts_usage:
-            output = response_round(model, items, usage_out=usage_rounds)
-        else:
-            output = response_round(model, items)
+        output = response_round(model, items, **options)
         # Se reenvian tambien los items de razonamiento, necesarios con store=false.
         items.extend(output)
         calls = [item for item in output if item.get('type') == 'function_call']

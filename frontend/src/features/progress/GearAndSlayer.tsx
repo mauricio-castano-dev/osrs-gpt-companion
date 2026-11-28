@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useApp } from "@/api/AppContext";
 import { Section } from "@/components/ui/section";
 import { GameIcon } from "@/components/ui/game-icon";
@@ -19,13 +20,13 @@ const slots: Record<string, string> = {
   AMMO: "fletching",
 };
 export function GearAndSlayer() {
-  const { status, connected } = useApp();
+  const { language, status, connected } = useApp();
   const items = connected && status?.items.ok ? status.items : null,
     stats = connected && status?.stats.ok ? status.stats : null;
   const slayer = stats?.slayer;
   return (
     <div className="gear-secondary">
-      <Section title="Equipo actual" icon="equipment" collapsible>
+      <Section title={t(language, "currentGear")} icon="equipment" collapsible>
         <div id="equipment">
           {Object.entries(items?.equipment || {})
             .filter(([, item]) => item.name || item.itemId)
@@ -33,7 +34,7 @@ export function GearAndSlayer() {
               <p className="data-row" key={slot}>
                 <GameIcon name={slots[slot] || "equipment"} />
                 <small>{slot}</small>
-                <span>{item.name || `Objeto #${item.itemId}`}</span>
+                <span>{item.name || t(language, "unknownItem", { id: item.itemId ?? "—" })}</span>
               </p>
             ))}
         </div>
@@ -53,25 +54,25 @@ export function GearAndSlayer() {
             ))}
         </div>
       </Section>
-      <Section title="Slayer & Kill Counts" icon="slayer" collapsible>
+      <Section title={t(language, "slayerAndKills")} icon="slayer" collapsible>
         <div id="slayer">
           {slayer ? (
             <>
               <p>
-                {slayer.masterName || "Maestro sin registrar"} ·{" "}
-                {number(slayer.points)} puntos · Racha {number(slayer.streak)}
+                {slayer.masterName || t(language, "unknownMaster")} ·{" "}
+                {t(language, "slayerPoints", { points: number(slayer.points), streak: number(slayer.streak) })}
               </p>
               {!!slayer.amount && (
                 <p>
                   {slayer.creatureName ||
                     slayer.taskName ||
-                    `Tarea #${slayer.creatureId ?? "—"}`}{" "}
-                  · {number(slayer.amount)} restantes
+                    t(language, "slayerTask", { id: slayer.creatureId ?? "—" })}
+                  {t(language, "slayerRemaining", { count: number(slayer.amount) })}
                 </p>
               )}
             </>
           ) : (
-            <p className="muted">Sin datos de Slayer.</p>
+            <p className="muted">{t(language, "noSlayer")}</p>
           )}
         </div>
         <div id="kill-counts" className="tier-grid">

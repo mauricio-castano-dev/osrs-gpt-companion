@@ -1,6 +1,9 @@
+import { t } from "@/lib/i18n";
+import { useApp } from "@/api/AppContext";
 import type { Progress } from "@/types/osrs";
 import { number, questStatus, relative } from "@/lib/format";
 export function ProgressResults({ data }: { data: Progress }) {
+  const { language } = useApp();
   const diaries = Object.entries(data.achievementDiaries || {}),
     combat = data.combatAchievements?.tasks || [],
     quests = data.quests || [];
@@ -9,27 +12,25 @@ export function ProgressResults({ data }: { data: Progress }) {
     <>
       {data.cached && (
         <p className="cache-notice">
-          Respaldo parcial del navegador · reporte {relative(data.lastUpdated)}.
-          No incluye todo el catálogo; vuelve a consultar con el servidor
-          disponible.
+          {t(language, "cachedProgress", { date: relative(data.lastUpdated, language) })}
         </p>
       )}
       {!data.ok ? (
-        <p>Progreso no disponible.</p>
+        <p>{t(language, "progressUnavailable")}</p>
       ) : (
         <>
           {(quests.length ||
             (!diaries.length && !combat.length && data.quests)) && (
-            <h3>Misiones · {number(data.total_matches)} coincidencias</h3>
+            <h3>{t(language, "questMatches", { count: number(data.total_matches) })}</h3>
           )}
-          {data.truncated && <p className="muted">Primeras 40 misiones.</p>}
+          {data.truncated && <p className="muted">{t(language, "questsTruncated")}</p>}
           {quests.map((quest, i) => (
             <article
               className={`progress-entry state-${questStatus(quest.state)}`}
               key={i}
             >
               <strong>{quest.displayName || quest.name}</strong>
-              <small>{quest.state || "Sin estado"}</small>
+              <small>{quest.state || t(language, "noState")}</small>
             </article>
           ))}
           {diaries.map(([region, diary]) => (
@@ -39,25 +40,24 @@ export function ProgressResults({ data }: { data: Progress }) {
                 {Object.entries(diary.tiers || {}).map(([tier, done]) => (
                   <p className="data-row" key={tier}>
                     {tier}
-                    <span>{done ? "Completado" : "Pendiente"}</span>
+                    <span>{done ? t(language, "completed") : t(language, "pending")}</span>
                   </p>
                 ))}
               </div>
               {diary.tasks?.map((task, i) => (
                 <p key={i}>
                   [{task.tier}] {task.name} ·{" "}
-                  {task.completed ? "Completado" : "Pendiente"}
+                  {task.completed ? t(language, "completed") : t(language, "pending")}
                 </p>
               ))}
               {diary.truncated && (
-                <p className="muted">Primeras 30 tareas del diario.</p>
+                <p className="muted">{t(language, "diariesTruncated")}</p>
               )}
             </section>
           ))}
           {!!combat.length && (
             <h3>
-              Combat Achievements ·{" "}
-              {number(data.combatAchievements?.total_matches)} coincidencias
+              {t(language, "combatMatches", { count: number(data.combatAchievements?.total_matches) })}
             </h3>
           )}
           {combat.map((task, i) => (
@@ -65,14 +65,14 @@ export function ProgressResults({ data }: { data: Progress }) {
               <strong>{task.name}</strong>
               <small>
                 {task.tier} · {task.monster} ·{" "}
-                {task.completed ? "Completado" : "Pendiente"}
+                {task.completed ? t(language, "completed") : t(language, "pending")}
               </small>
             </article>
           ))}
           {data.combatAchievements?.truncated && (
-            <p className="muted">Primeras 25 tareas de combate.</p>
+            <p className="muted">{t(language, "combatTruncated")}</p>
           )}
-          {!matches && <p>Sin coincidencias para ese filtro.</p>}
+          {!matches && <p>{t(language, "filterNoMatches")}</p>}
         </>
       )}
     </>

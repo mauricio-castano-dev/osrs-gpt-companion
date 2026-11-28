@@ -44,8 +44,10 @@ memórias consultados pelo modelo são enviados como contexto dessas solicitaç�
 As ferramentas do personagem enviam resultados filtrados, nunca o JSON completo.
 Buscas na wiki e nomes de itens são enviados às APIs públicas da OSRS Wiki.
 
-Esta tradução abrange a documentação. Os comandos, as mensagens do console e
-o idioma padrão atual do agente continuam em espanhol.
+Esta tradução abrange a documentação. A interface web e as respostas do agente
+suportam `es`, `en` e `pt-BR` por meio de `#language-select` (`POST /api/language`,
+salvo em `.auth/settings.json`); os comandos do console e o idioma padrão
+continuam em espanhol.
 
 ## 🚀 Início rápido
 
@@ -291,7 +293,7 @@ interface de desktop por redirecionamento de portas.
 
 | Endpoint local | Ação |
 | --- | --- |
-| `GET /api/status` | Estado filtrado em RAM, modelo, caminho e tempo relativo; sem inferência. |
+| `GET /api/status` | Estado filtrado em RAM, modelo, idioma (`language`), caminho e tempo relativo; sem inferência. |
 | `GET /api/memories` | Últimas 30 notas; com `?q=...`, até oito resultados FTS5. |
 | `POST /api/memories` | Salva `{ "tema": "...", "contenido": "..." }`, com CSRF. |
 | `GET /api/ge?q=...` | Preços GE diretos, sem modelo. |
@@ -302,6 +304,8 @@ interface de desktop por redirecionamento de portas.
 | `POST /api/conversations` | Cria uma nova conversa persistente, com CSRF. |
 | `POST /api/conversations/select` | Alterna para a conversa `{ "id": 1 }` e recarrega seu contexto em RAM. |
 | `POST` / `DELETE /api/conversations/delete` | Exclui uma conversa e suas mensagens em cascata (`{ "id": 1 }`), com CSRF. |
+| `POST /api/language` | Salva `{ "language": "es" \| "en" \| "pt-BR" }` em `.auth/settings.json`, com CSRF e bloqueio `409`. |
+| `POST /api/chat/stream` | Envia `{ "message": "..." }` via SSE (`delta`, `tool`, `done`, `error`); o frontend usa `POST /api/chat` como fallback em `404`/`405`. |
 | `POST /api/chat` | Envia `{ "message": "..." }`; recebe resposta, ferramentas, `metrics`, `thread` e idade do reporte. |
 
 O histórico do chat é serializado com um lock; uma segunda consulta simultânea
@@ -321,11 +325,7 @@ missões, níveis de Combat Achievements e KC destacados. Dados ausentes são
 indicados sem inventar valores; snapshots indisponíveis não exibem valores
 antigos como atuais. As abas aceitam setas, Home e End do teclado.
 
-Durante uma consulta, `GET /api/status` expõe `busy` e `active_tools`. O polling
-rápido de 600 ms durante o turno atualiza o indicador do chat com ferramentas que já terminaram
-a execução. Não é streaming de tokens nem aviso de início de ferramenta: usa
-o callback após a execução. O progresso é limpo ao terminar, falhar ou limpar
-o histórico; os chips da resposta final permanecem.
+Durante uma consulta, `POST /api/chat/stream` transmite ao vivo os trechos de texto (`delta`) e eventos `tool` pós-execução via SSE, enquanto `GET /api/status` (com polling de 600 ms durante o turno) expõe `busy` e `active_tools` para manter o HUD sincronizado e apoiar o fallback `POST /api/chat`. O progresso é limpo ao terminar, falhar ou limpar o histórico; os chips da resposta final permanecem.
 
 O chat agrupa itens com `-`, `*` ou números em listas HTML, reconhece títulos
 `#`/`##`/`###`, preserva blocos de código e ignora linhas vazias redundantes.
@@ -453,6 +453,14 @@ disponíveis; campos ausentes aparecem como «—». Não são ofertas garantida
 A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS Wiki.
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
+
+### Sprites 24×24, streaming SSE ao vivo e internacionalização (0.10.0)
+
+`frontend/src/styles/sprites.css` refina os **39 sprites SVG originais** (`data:image/svg+xml`, `viewBox="0 0 24 24"`, contornos escuros `#090d16` em 45 seletores `.icon-*` com aliases) e remove `image-rendering: pixelated` em `globals.css`, mantendo zero tags `<img>` e a política CSP intacta.
+
+`POST /api/chat/stream` transmite tokens ao vivo a partir de `response.output_text.delta` em `inference.py` via SSE (`text/event-stream; charset=utf-8` com eventos `delta`, `tool`, `done` persistido com `tools_used`/`metrics`/`thread_id`/`threads` e `error` sanitizado). Valida origem, CSRF, payload e bloqueio não bloqueante `409` antes de enviar cabeçalhos SSE, limpando `active_tools` e liberando o lock em `finally`. Se o servidor retornar `404` ou `405`, o frontend recorre automaticamente a `POST /api/chat`.
+
+A interface React e as respostas do modelo suportam **es**, **en** e **pt-BR** por meio de `#language-select` (`frontend/src/lib/i18n.ts`), `POST /api/language` (com CSRF e bloqueio `409`), gravação atômica em `.auth/settings.json`, exposição de `language` em `GET /api/status` e `LANGUAGE_DIRECTIVES` em `inference.py`, preservando espanhol como padrão e o protocolo SIWC.
 
 ### Conversas persistentes, edição de notas e métricas (0.9.0)
 
@@ -615,7 +623,7 @@ osrs-gpt-companion/
 | --- | --- |
 | `.auth/host.json` | Identificador persistente da instalação. |
 | `.auth/profile.dpapi` | Credenciais criptografadas para o usuário atual do Windows. |
-| `.auth/settings.json` | Último caminho de estado válido e modelo escolhidos explicitamente pela CLI; gravação atômica. |
+| `.auth/settings.json` | Último caminho de estado válido, modelo e idioma (`es`, `en`, `pt-BR`); gravação atômica. |
 | `memories.sqlite3` | Metas, preferências e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
 | Cache do catálogo | Mapping de itens da OSRS Wiki em RAM; expira após seis horas. |
 | `<nome_do_personagem>.json` | Dados exportados pelo Character Snapshot na pasta escolhida. |
@@ -649,9 +657,9 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa 15 testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 19 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 102 testes; a verificação do
+quando Node está disponível. A suíte Python tem 106 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual

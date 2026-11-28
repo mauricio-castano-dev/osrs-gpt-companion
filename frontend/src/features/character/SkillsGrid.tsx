@@ -1,15 +1,16 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { useApp } from "@/api/AppContext";
 import { Section } from "@/components/ui/section";
 export function SkillsGrid() {
-  const { status, connected } = useApp();
+  const { language, status, connected } = useApp();
   const [filter, set] = useState("");
   const skills = connected && status?.stats.ok ? status.stats.skills || {} : {};
   return (
-    <Section title="Habilidades" icon="stats" collapsible open>
+    <Section title={t(language, "skills")} icon="stats" collapsible open>
       <input
-        aria-label="Filtrar habilidades"
-        placeholder="Filtrar habilidad…"
+        aria-label={t(language, "filterSkills")}
+        placeholder={t(language, "skillPlaceholder")}
         value={filter}
         onChange={(e) => set(e.target.value)}
       />
@@ -37,7 +38,7 @@ export function SkillsGrid() {
             );
           })}
         {!Object.keys(skills).length && (
-          <p className="muted">Sin habilidades disponibles.</p>
+          <p className="muted">{t(language, "noSkills")}</p>
         )}
       </div>
     </Section>

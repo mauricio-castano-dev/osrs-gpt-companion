@@ -17,6 +17,28 @@ from tools import TOOLS, ToolRouter
 
 
 class AgentTests(unittest.TestCase):
+    def test_sse_deltas_preserve_completed_output_and_language(self):
+        output = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Hello'}]}]
+        events = [
+            {'type': 'response.output_text.delta', 'delta': 'Hel'},
+            {'type': 'response.output_text.delta', 'delta': 123},
+            {'type': 'response.output_text.delta', 'delta': 'lo'},
+            {'type': 'response.completed', 'response': {'output': output}},
+        ]
+        response = Mock(headers={'Content-Type': 'text/event-stream'})
+        response.iter_lines.return_value = [line for event in events
+                                            for line in ('data: ' + json.dumps(event), '')]
+        delta = Mock(side_effect=[RuntimeError, None])
+        with patch.object(inference.HTTP, 'post') as post, patch.object(inference, 'access_token', return_value='mock'):
+            post.return_value.__enter__.return_value = response
+            with patch.object(inference, 'check_http'):
+                self.assertEqual(inference.answer('Question', 'model', [], Mock(), on_delta=delta,
+                                                  language='en'), 'Hello')
+            self.assertIn('Respond in English.', post.call_args.kwargs['json']['input'][0]['content'])
+        self.assertEqual([call.args[0] for call in delta.call_args_list], ['Hel', 'lo'])
+        self.assertEqual(inference.system_prompt(), inference.SYSTEM)
+
+
     def test_usage_aggregates_rounds_and_callback_failure_is_nonfatal(self):
         call = {'type': 'function_call', 'call_id': 'one', 'name': 'query_player_stats'}
         final = {'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done'}]}

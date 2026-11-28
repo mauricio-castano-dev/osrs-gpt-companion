@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Send, Trash2 } from "lucide-react";
 import { useApp } from "@/api/AppContext";
@@ -5,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { MessageBubble } from "./MessageBubble";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 const suggestions = [
-  "¿Qué objetivo me recomiendas según mis habilidades?",
-  "¿Tengo cultivos listos para recoger?",
-  "Recuerda que quiero conseguir la Quest Cape.",
-];
+  ["goalQuestion", "goalSuggestion"],
+  ["farmingQuestion", "farmingSuggestion"],
+  ["capeQuestion", "capeSuggestion"],
+] as const;
 export function ChatView() {
   const {
+    language,
     messages, ask, busy, error, threads, activeThreadId,
     createThread, selectThread, deleteThread,
   } = useApp();
@@ -23,20 +25,20 @@ export function ChatView() {
     if (text.trim() && (await ask(text.trim()))) setText("");
   }
   return (
-    <section className="chat-panel" aria-label="Consultas a RuneScribe">
+    <section className="chat-panel" aria-label={t(language, "chatPanel")}>
       <header>
-        <h2>Consultas & Oráculo</h2>
-        <span className="caption">Consultas de tu cuenta y Wiki</span>
+        <h2>{t(language, "chatTitle")}</h2>
+        <span className="caption">{t(language, "chatSubtitle")}</span>
       </header>
       <div className="thread-bar">
         <select
-          aria-label="Seleccionar conversación"
+          aria-label={t(language, "selectThread")}
           value={activeThreadId ?? ""}
           disabled={busy || !threads.length}
           onChange={(e) => void selectThread(Number(e.target.value))}
         >
           {activeThreadId === null && (
-            <option value="" disabled>Sin conversación activa</option>
+            <option value="" disabled>{t(language, "noThread")}</option>
           )}
           {threads.map(({ id, title }) => (
             <option key={id} value={id}>{title}</option>
@@ -44,23 +46,23 @@ export function ChatView() {
         </select>
         <Button
           variant="outline"
-          aria-label="Nueva conversación"
+          aria-label={t(language, "newThread")}
           disabled={busy}
           onClick={() => void createThread()}
         >
           <Plus aria-hidden="true" />
-          Nueva
+          {t(language, "new")}
         </Button>
         <Button
           variant="outline"
-          aria-label="Eliminar conversación actual"
+          aria-label={t(language, "deleteThread")}
           disabled={busy || activeThreadId === null}
           onClick={() => {
             if (activeThreadId !== null) void deleteThread(activeThreadId);
           }}
         >
           <Trash2 aria-hidden="true" />
-          Eliminar
+          {t(language, "delete")}
         </Button>
       </div>
       <div
@@ -73,23 +75,16 @@ export function ChatView() {
           <div id="welcome" className="welcome">
             <h2>RuneScribe</h2>
             <p>
-              Consulta misiones, banco, precios del Grand Exchange y la OSRS
-              Wiki.
+              {t(language, "welcome")}
             </p>
             <div className="suggestions">
-              {suggestions.map((question, i) => (
+              {suggestions.map(([question, label]) => (
                 <Button
                   variant="outline"
                   key={question}
-                  onClick={() => setText(question)}
+                  onClick={() => setText(t(language, question))}
                 >
-                  {
-                    [
-                      "Siguiente objetivo según mis niveles",
-                      "Estado de mis parches de Farming",
-                      "Guardar meta: Quest Cape",
-                    ][i]
-                  }
+                  {t(language, label)}
                 </Button>
               ))}
             </div>
@@ -113,7 +108,7 @@ export function ChatView() {
         }}
       >
         <label className="sr-only" htmlFor="message">
-          Consulta para RuneScribe
+          {t(language, "chatLabel")}
         </label>
         <textarea
           id="message"
@@ -130,21 +125,21 @@ export function ChatView() {
             }
           }}
           maxLength={8000}
-          placeholder="Consulta misiones, banco o mecánicas de la Wiki…"
+          placeholder={t(language, "chatPlaceholder")}
           required
         />
         <Button
           id="send"
           disabled={busy || !text.trim()}
           type="submit"
-          aria-label="Enviar mensaje"
+          aria-label={t(language, "sendMessage")}
         >
           <Send size={17} />
-          <span>Enviar</span>
+          <span>{t(language, "send")}</span>
         </Button>
       </form>
       <p className="composer-help">
-        Enter para enviar · Shift + Enter para salto de línea
+        {t(language, "composerHelp")}
       </p>
     </section>
   );

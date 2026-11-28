@@ -52,6 +52,53 @@ class WebTests(unittest.TestCase):
         return self.http.post(self.base + path, json=data,
                               headers={'X-CSRF-Token': self.server.app.csrf, **headers}, timeout=5)
 
+    def test_stream_emits_delta_tool_and_persisted_done(self):
+        app = self.server.app
+
+        def answer(message, model, history, router, on_tool_call, on_usage, on_delta, language):
+            self.assertEqual(language, 'en')
+            on_delta('Example')
+            on_tool_call('query_player_stats', True)
+            on_usage({'rounds': 2, 'total_tokens': 20})
+            return 'Example reply'
+
+        app.answer = answer
+        self.assertEqual(self.post('/api/language', {'language': 'en'}).json()['language'], 'en')
+        self.save_settings.assert_called_once_with(language='en')
+        response = self.post('/api/chat/stream', {'message': 'Example question'})
+        self.assertEqual(response.headers['Content-Type'], 'text/event-stream; charset=utf-8')
+        reference = self.http.get(self.base + '/api/status', timeout=5)
+        self.assertEqual(reference.json()['language'], 'en')
+        self.assertEqual(response.headers['Content-Security-Policy'], reference.headers['Content-Security-Policy'])
+        events = [json.loads(line[6:]) for line in response.iter_lines() if line.startswith(b'data: ')]
+        self.assertEqual([event['type'] for event in events], ['delta', 'tool', 'done'])
+        done = events[-1]
+        self.assertEqual(done['metrics']['total_tokens'], 20)
+        self.assertEqual(memory_db.load_thread_messages(done['thread_id'])[-1]['content'], 'Example reply')
+        self.assertFalse(app.lock.locked())
+        self.assertEqual(app.active_tools, [])
+
+    def test_stream_validates_before_headers_and_sanitizes_failures(self):
+        app = self.server.app
+        path = '/api/chat/stream'
+        self.assertEqual(self.post(path, {'message': ''}).status_code, 400)
+        self.assertEqual(self.post(path, {'message': 'Example'}, **{'X-CSRF-Token': 'bad'}).status_code, 403)
+        with app.lock:
+            busy = self.post(path, {'message': 'Example'})
+            self.assertEqual(busy.status_code, 409)
+            self.assertIn('application/json', busy.headers['Content-Type'])
+            self.assertEqual(self.post('/api/language', {'language': 'en'}).status_code, 409)
+        self.answer.side_effect = RuntimeError('private error')
+        response = self.post(path, {'message': 'Example'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content[6:])['type'], 'error')
+        self.assertNotIn('private error', response.text)
+        self.assertFalse(app.lock.locked())
+        self.save_settings.side_effect = OSError('private path')
+        old_language = app.language
+        self.assertEqual(self.post('/api/language', {'language': 'pt-BR'}).status_code, 500)
+        self.assertEqual(app.language, old_language)
+
     def test_conversation_lifecycle_restores_history_and_metrics(self):
         first = self.post('/api/chat', {'message': 'Example first question'}).json()
         thread_id = first['thread_id']

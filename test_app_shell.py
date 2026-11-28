@@ -64,6 +64,15 @@ class RelativeTimeTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    def test_language_setting_merges_and_rejects_invalid_values(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(main, 'AUTH_DIR', Path(folder)):
+            main.save_settings(model='example', language='pt-BR')
+            main.save_settings(model='other')
+            self.assertEqual(main.load_settings(), {'model': 'other', 'language': 'pt-BR'})
+            with self.assertRaises(ValueError):
+                main.save_settings(language='fr')
+            self.assertEqual(main.load_settings()['language'], 'pt-BR')
+
     def test_browser_flag_forces_external_browser_without_changing_default_serve_contract(self):
         from unittest.mock import MagicMock
         with tempfile.TemporaryDirectory() as folder:

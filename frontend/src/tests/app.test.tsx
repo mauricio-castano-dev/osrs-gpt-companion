@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   fireEvent,
   render,
@@ -98,6 +100,97 @@ beforeEach(() => {
   });
 });
 describe("RuneScribe modular frontend", () => {
+  it("hydrates the saved language and persists language changes", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    let language = "pt-BR";
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      if (path === "/api/status") return { ...status, language } as never;
+      if (path === "/api/language") {
+        language = (body as { language: string }).language;
+        return { ok: true, language } as never;
+      }
+      return fallback(path, body, signal);
+    });
+    render(<App />);
+    const select = await screen.findByRole("combobox", { name: "Selecionar idioma" });
+    await waitFor(() => expect(select).toBeEnabled());
+    expect(select).toHaveValue("pt-BR");
+    fireEvent.change(select, { target: { value: "en" } });
+    expect(await screen.findByRole("button", { name: "Send message" })).toBeInTheDocument();
+    expect(vi.mocked(api)).toHaveBeenCalledWith("/api/language", { language: "en" });
+    expect(screen.getByRole("combobox", { name: "Select language" })).toHaveValue("en");
+  });
+
+  it("displays streamed text before the terminal reply and replaces it with the final message", async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const encoder = new TextEncoder();
+    const fetchStream = vi.fn().mockResolvedValue(new Response(new ReadableStream({
+      start(controller) { stream = controller; },
+    }), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } }));
+    vi.stubGlobal("fetch", fetchStream);
+    try {
+      render(<App />);
+      const input = screen.getByRole("textbox", { name: "Consulta para RuneScribe" });
+      const send = screen.getByRole("button", { name: "Enviar mensaje" });
+      fireEvent.change(input, { target: { value: "Consulta ficticia" } });
+      await waitFor(() => expect(send).toBeEnabled());
+      fireEvent.click(send);
+      expect(fetchStream).toHaveBeenCalledWith("/api/chat/stream", expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Accept: "text/event-stream", "X-CSRF-Token": expect.any(String) }),
+      }));
+      const first = encoder.encode('data: {"type":"delta","text":"Guía"}\n\n');
+      const split = first.indexOf(0xc3) + 1;
+      stream.enqueue(first.slice(0, split));
+      stream.enqueue(first.slice(split));
+      expect(await screen.findByText("Guía", { exact: true })).toBeInTheDocument();
+      expect(send).toBeDisabled();
+      stream.enqueue(encoder.encode('data: {"type":"tool","name":"search_osrs_wiki","ok":true}\n\n'));
+      expect(await screen.findByText("Consultando tu personaje y la Wiki…")).toBeInTheDocument();
+      stream.enqueue(encoder.encode('data: {"type":"done","reply":"Guía final","tools_used":[{"name":"search_osrs_wiki","ok":true}]}\n\n'));
+      stream.close();
+      expect(await screen.findByText("Guía final")).toBeInTheDocument();
+      expect(screen.queryByText("Guía", { exact: true })).toBeNull();
+      expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/chat")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("ships 39 distinct 24×24 SVG sprites and renders decorative spans", () => {
+    const css = readFileSync(resolve("src/styles/sprites.css"), "utf8");
+    const images = [...css.matchAll(/data:image\/svg\+xml,([^"]+)/g)]
+      .map(([, data]) => decodeURIComponent(data));
+    expect(images).toHaveLength(39);
+    expect(new Set(images).size).toBe(39);
+    for (const image of images) {
+      expect(image).toContain('viewBox="0 0 24 24"');
+      expect(image).toContain('stroke="#090d16"');
+    }
+    const { container } = render(<App />);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(container.querySelector('span.game-icon[aria-hidden="true"]')).toBeInTheDocument();
+  });
+
+  it("uses the legacy chat endpoint when the server returns 404 for streaming", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: "Ruta no disponible." }),
+      { status: 404, headers: { "Content-Type": "application/json" } },
+    )));
+    try {
+      render(<App />);
+      fireEvent.change(screen.getByRole("textbox", { name: "Consulta para RuneScribe" }), {
+        target: { value: "Consulta ficticia" },
+      });
+      const send = screen.getByRole("button", { name: "Enviar mensaje" });
+      await waitFor(() => expect(send).toBeEnabled());
+      fireEvent.click(send);
+      expect(await screen.findByText("Example answer")).toBeInTheDocument();
+      expect(vi.mocked(api)).toHaveBeenCalledWith("/api/chat", { message: "Consulta ficticia" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("hydrates and manages conversations without asking the model", async () => {
     const fallback = vi.mocked(api).getMockImplementation()!;
     const first = { id: 1, title: "Quest Cape" };
