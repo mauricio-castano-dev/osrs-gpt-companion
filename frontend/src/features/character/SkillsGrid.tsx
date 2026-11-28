@@ -6,7 +6,7 @@ export function SkillsGrid() {
   const [filter, set] = useState("");
   const skills = connected && status?.stats.ok ? status.stats.skills || {} : {};
   return (
-    <Section title="Habilidades" icon="stats">
+    <Section title="Habilidades" icon="stats" collapsible open>
       <input
         aria-label="Filtrar habilidades"
         placeholder="Filtrar habilidad…"

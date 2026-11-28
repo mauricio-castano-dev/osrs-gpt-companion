@@ -11,6 +11,7 @@ export interface Offer extends Item {
   price?: number;
 }
 export interface Activity {
+  type?: string;
   patch?: string;
   region?: string;
   crop?: string;

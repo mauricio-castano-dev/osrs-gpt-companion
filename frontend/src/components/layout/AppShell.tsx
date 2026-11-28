@@ -62,7 +62,7 @@ function Shell() {
                   <Backpack size={17} />
                   Banco & Inventario
                 </Button>
-                <span className="caption">LOCAL · EN RAM</span>
+                <span className="caption">Búsqueda rápida</span>
               </div>
               <div className="progress-primary">
                 <ProgressExplorer />

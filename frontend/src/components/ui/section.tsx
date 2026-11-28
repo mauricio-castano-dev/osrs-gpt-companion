@@ -12,16 +12,18 @@ export function Section({
   children,
   collapsible = false,
   open = false,
+  className = "",
 }: {
   title: string;
   icon: string;
   children: ReactNode;
   collapsible?: boolean;
   open?: boolean;
+  className?: string;
 }) {
   if (collapsible)
     return (
-      <Collapsible defaultOpen={open} className="feature-card">
+      <Collapsible defaultOpen={open} className={`feature-card ${className}`.trim()}>
         <CollapsibleTrigger className="section-title">
           <GameIcon name={icon} />
           <span>{title}</span>
@@ -33,7 +35,7 @@ export function Section({
       </Collapsible>
     );
   return (
-    <section className="feature-card">
+    <section className={`feature-card ${className}`.trim()}>
       <h2 className="section-title">
         <GameIcon name={icon} />
         {title}

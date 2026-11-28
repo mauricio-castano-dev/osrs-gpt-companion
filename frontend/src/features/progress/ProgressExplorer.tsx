@@ -32,7 +32,7 @@ export function ProgressExplorer() {
   const data = result.data || fallback;
   const summary = connected && status?.quests.ok ? status.quests : null;
   return (
-    <Section title="Misiones & Logros" icon="quests">
+    <Section title="Misiones & Logros" icon="quests" collapsible open>
       <label className="sr-only" htmlFor="progress-search">
         Filtrar misiones, diarios o logros de combate
       </label>

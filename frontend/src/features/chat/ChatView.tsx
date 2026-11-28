@@ -23,7 +23,7 @@ export function ChatView() {
     <section className="chat-panel" aria-label="Consultas a RuneScribe">
       <header>
         <h2>Consultas & Oráculo</h2>
-        <span className="caption">Chat con herramientas</span>
+        <span className="caption">Consultas de tu cuenta y Wiki</span>
       </header>
       <div
         id="conversation"

@@ -447,6 +447,25 @@ A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
 
+### Polimento de UX, legibilidade e seções recolhíveis (0.8.1)
+
+A interface React substitui `Pixelify Sans` por **Chakra Petch** em títulos,
+níveis e controles do HUD, mantendo **Plus Jakarta Sans** no corpo e no chat sem
+alterar a política CSP. Os textos visíveis omitem detalhes internos (`RAM`,
+`FTS5`, `SQLite` ou identificadores crus de funções): durante um turno o
+indicador exibe um status geral, e cada resposta agrupa as ferramentas executadas
+em um bloco recolhível fechado por padrão (`Consultas realizadas (N)`) com
+rótulos legíveis em espanhol, sprites e aviso `· sin datos` em caso de falha.
+
+As cinco seções principais (**Habilidades**, **Farming & Birdhouses**,
+**Misiones & Logros**, **Oráculo GE & Wiki** e **Notas y objetivos**) são
+recolhíveis, abrem por padrão e mantêm seu conteúdo montado (`forceMount`) para
+preservar os IDs semânticos pré-renderizados. **Farming & Birdhouses** separa os
+canteiros ativos em **Herb patches**, **Tree patches** e **Otros cultivos**
+(quando presentes), além de um bloco próprio para **Birdhouses**. Botões, fichas,
+linhas e ícones de seta incluem transições suaves e estados *hover*, desativados
+automaticamente com `prefers-reduced-motion: reduce`.
+
 ### Janela nativa e controles ao vivo (0.8.0)
 
 No Windows, `osrs-companion` abre uma janela própria com **pywebview e Microsoft
@@ -525,8 +544,6 @@ em `components.json` e `tsconfig.json`. Referências:
 [MCP oficial](https://ui.shadcn.com/docs/mcp),
 [shadcn com Vite](https://ui.shadcn.com/docs/installation/vite).
 
-Janela nativa `pywebview` e Always-on-Top continuam pendentes para a Fase 7B.
-
 ## 🗂 Estrutura do projeto
 
 ```text
@@ -602,7 +619,7 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa nove testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 12 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
 quando Node está disponível. A suíte Python tem 96 testes; a verificação do
 bundle exige executar `npm run build` antes.

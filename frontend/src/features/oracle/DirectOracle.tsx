@@ -24,7 +24,7 @@ export function DirectOracle() {
       ? relative(new Date(n * 1000).toISOString())
       : "sin fecha";
   return (
-    <Section title="Oráculo GE & Wiki" icon="wiki">
+    <Section title="Oráculo GE & Wiki" icon="wiki" collapsible open>
       <form
         id="oracle-form"
         onSubmit={(e) => {
@@ -70,7 +70,7 @@ export function DirectOracle() {
         {!query ? (
           <p className="muted">
             Consulta precios en vivo del Grand Exchange o extractos de la OSRS
-            Wiki sin usar el modelo.
+            Wiki al instante.
           </p>
         ) : loading ? (
           <p>Consultando OSRS Wiki…</p>

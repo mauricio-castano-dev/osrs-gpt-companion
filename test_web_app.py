@@ -342,7 +342,8 @@ class WebTests(unittest.TestCase):
             self.assertIn(directive, policy)
         self.assertNotIn('unsafe-inline', policy)
         self.assertNotIn('unsafe-eval', policy)
-        for font in ('Pixelify+Sans', 'Chakra+Petch', 'Plus+Jakarta+Sans'):
+        self.assertNotIn('Pixelify+Sans', response.text)
+        for font in ('Chakra+Petch', 'Plus+Jakarta+Sans'):
             self.assertIn(font, response.text)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
 

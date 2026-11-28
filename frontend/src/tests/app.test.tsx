@@ -23,6 +23,14 @@ const status: Status = {
     ok: true,
     player: { username: "Example Player" },
     skills: { ATTACK: 99 },
+    timers: {
+      farming: [
+        { type: "HERB", crop: "Example herb", state: "GROWING" },
+        { crop: "Magic tree", state: "GROWING" },
+        { patch: "Allotment", crop: "Example allotment", state: "GROWING" },
+      ],
+      birdhouses: [{ house: "Example birdhouse", state: "GROWING" }],
+    },
     dailies: { herbBoxes: { unlocked: true, claimed: false } },
   },
   items: { ok: true },
@@ -89,6 +97,64 @@ beforeEach(() => {
   });
 });
 describe("RuneScribe modular frontend", () => {
+  it("renders tool labels inside a closed disclosure", () => {
+    const { container } = render(
+      <MessageBubble message={{
+        id: 1,
+        role: "assistant",
+        content: "Example answer",
+        tools_used: [
+          { name: "query_player_bank", ok: true },
+          { name: "search_osrs_wiki", ok: false },
+        ],
+      }} />,
+    );
+    const summary = screen.getByText("Consultas realizadas (2)");
+    const details = summary.closest("details");
+    expect(details).not.toHaveAttribute("open");
+    expect(screen.getByText("Banco y equipo")).toBeInTheDocument();
+    expect(screen.getByText("OSRS Wiki · sin datos")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("query_player_bank");
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("opens all five main sections by default and keeps their panels mounted when collapsed", async () => {
+    render(<App />);
+    await screen.findByText("Example Player");
+    for (const title of [
+      "Habilidades", "Farming & Birdhouses", "Misiones & Logros",
+      "Oráculo GE & Wiki", "Notas y objetivos (0)",
+    ]) {
+      const trigger = screen.getByText(title, {
+        selector: ".section-title > span",
+      }).closest("button")!;
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      const panelId = trigger.getAttribute("aria-controls")!;
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(document.getElementById(panelId))
+        .toHaveAttribute("data-state", "closed");
+    }
+  });
+
+  it("groups herbs, trees, other crops and birdhouses under separate headings", async () => {
+    render(<App />);
+    await screen.findByText("Example herb");
+    for (const [title, entry] of [
+      ["Herb patches", "Example herb"],
+      ["Tree patches", "Magic tree"],
+      ["Otros cultivos", "Example allotment"],
+      ["Birdhouses", "Birdhouse · Example birdhouse"],
+    ]) {
+      const heading = screen.getByText(title, { selector: ".run-group h3" });
+      const group = within(heading.closest("section")!);
+      expect(group.getByText("(1)")).toBeInTheDocument();
+      expect(group.getByText(entry)).toBeInTheDocument();
+    }
+    for (const id of ["patch-count", "farming", "birdhouses"])
+      expect(document.querySelectorAll(`#${id}`)).toHaveLength(1);
+  });
+
   it("pins and expands the native window using the local window endpoint without model calls", async () => {
     render(<App />);
     await screen.findByText("Example Player");

@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 0.8.1 — 2026-11-28
+
+- Tipografía del frontend actualizada a `Chakra Petch` y `Plus Jakarta Sans` (retirada `Pixelify Sans`) para mejorar la legibilidad de encabezados, niveles y controles sin modificar la CSP.
+- Textos de interfaz e indicadores de turno sin tecnicismos internos; el chat agrupa las herramientas ejecutadas en un desplegable cerrado por defecto (`Consultas realizadas (N)`) con etiquetas legibles en español, iconos y aviso `· sin datos`.
+- Transiciones y estados *hover* suavizados (`180–200 ms`) en botones, tarjetas, filas y rotación de chevrón, respetando `prefers-reduced-motion: reduce`.
+- Las cinco secciones principales (`Habilidades`, `Farming & Birdhouses`, `Misiones & Logros`, `Oráculo GE & Wiki` y `Notas y objetivos`) son colapsables, abren por defecto y mantienen `forceMount` para preservar los IDs semánticos en el HTML prerenderizado.
+- `Farming & Birdhouses` separa los cultivos activos en `Herb patches`, `Tree patches` y `Otros cultivos`, con `Birdhouses` en su propio bloque con conteos.
+- Documentación sincronizada en español, inglés y portugués de Brasil, eliminando la nota obsoleta sobre `pywebview` pendiente en Fase 7B.
+- Validación: 96 pruebas Python, 12 pruebas React (`Vitest`) y 34 casos DOM.
+
 ## 0.8.0 — 2026-11-11
 
 - Ventana nativa pywebview con Edge WebView2 en Windows, inicialmente 440×860; cierre con apagado del servidor y liberación del puerto.

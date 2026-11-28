@@ -3,6 +3,7 @@ import { api, errorText } from "@/api/client";
 import { useApp } from "@/api/AppContext";
 import { useQuery } from "@/hooks/useQuery";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Section } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import type { Memory } from "@/types/osrs";
 export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
@@ -51,12 +52,9 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
     }
   }
   return (
-    <section className="feature-card notes-sheet">
-      <h2>
-        Notas y objetivos <span>({data?.memories.length || 0})</span>
-      </h2>
+    <Section title={`Notas y objetivos (${data?.memories.length || 0})`} icon="memory" collapsible open className="notes-sheet">
       <p className="muted">
-        Objetivos, bloqueos y notas de la cuenta guardados en SQLite local.
+        Objetivos, bloqueos y notas de la cuenta guardados localmente en tu equipo.
       </p>
       <form
         id="memory-form"
@@ -103,7 +101,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
         maxLength={300}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Filtrar notas guardadas (FTS5)…"
+        placeholder="Filtrar notas guardadas…"
       />
       {(failure || error) && <p role="alert">{failure || error}</p>}
       <div id="memories">
@@ -136,6 +134,6 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
           </p>
         )}
       </div>
-    </section>
+    </Section>
   );
 }

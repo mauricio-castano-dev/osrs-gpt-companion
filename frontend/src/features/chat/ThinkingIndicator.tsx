@@ -4,9 +4,7 @@ export function ThinkingIndicator() {
   return busy ? (
     <p role="status" className="thinking">
       {status?.active_tools?.length
-        ? "Consultando: " +
-          status.active_tools.map((t) => t.name).join(", ") +
-          "…"
+        ? "Consultando tu personaje y la Wiki…"
         : "Preparando respuesta…"}
     </p>
   ) : null;

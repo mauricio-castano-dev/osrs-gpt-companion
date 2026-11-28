@@ -438,6 +438,25 @@ Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wi
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
 
+### UX polish, legibility, and collapsible sections (0.8.1)
+
+The React interface replaces `Pixelify Sans` with **Chakra Petch** for headings,
+skill levels, and HUD controls while keeping **Plus Jakarta Sans** for body copy
+and chat without changing CSP rules. Visible labels omit internal implementation
+terms (`RAM`, `FTS5`, `SQLite`, or raw function identifiers): during a turn the
+thinking indicator shows a general status message, and completed replies group
+executed tools inside a closed-by-default disclosure (`Consultas realizadas (N)`)
+with readable Spanish labels, sprites, and `· sin datos` notices on failures.
+
+All five primary sections (**Habilidades**, **Farming & Birdhouses**,
+**Misiones & Logros**, **Oráculo GE & Wiki**, and **Notas y objetivos**) are
+collapsible, open by default, and keep their content mounted (`forceMount`) so
+prerendered semantic IDs remain intact. **Farming & Birdhouses** separates active
+patches into **Herb patches**, **Tree patches**, and **Otros cultivos** (when
+present), alongside a dedicated **Birdhouses** block. Buttons, cards, rows, and
+chevrons include smooth hover states and transitions that are disabled under
+`prefers-reduced-motion: reduce`.
+
 ### Native window and live controls (0.8.0)
 
 On Windows, `osrs-companion` opens its own window with **pywebview and Microsoft
@@ -516,8 +535,6 @@ Aliases live in `components.json` and `tsconfig.json`. References:
 [official MCP](https://ui.shadcn.com/docs/mcp),
 [shadcn with Vite](https://ui.shadcn.com/docs/installation/vite).
 
-Native `pywebview` windows and Always-on-Top remain pending for Phase 7B.
-
 ## 🗂 Project structure
 
 ```text
@@ -592,7 +609,7 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs nine React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 12 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
 is available. The Python suite has 96 tests; its bundle check requires running
 `npm run build` first.

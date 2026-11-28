@@ -35,7 +35,7 @@ export function BankDrawer({
         type="search"
         value={search}
         onChange={(e) => set(e.target.value)}
-        placeholder="Buscar nombre o itemId…"
+        placeholder="Buscar por nombre o ID…"
       />
       <div id="bank-results" aria-live="polite" className="result-stack">
         {!q ? (
@@ -94,7 +94,7 @@ export function BankDrawer({
       <DrawerContent className="bank-sheet">
         <DrawerTitle>Banco & Inventario</DrawerTitle>
         <DrawerDescription>
-          Consulta local de la instantánea en RAM.
+          Busca objetos disponibles en tu banco o inventario.
         </DrawerDescription>
         {body}
       </DrawerContent>
