@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## 0.9.0 — 2026-11-28
+
+- Persistencia multi-conversación local en `memories.sqlite3` (`chat_threads` y `chat_messages` con `PRAGMA foreign_keys = ON`, borrado en cascada `ON DELETE CASCADE`, retención de hasta 60 mensajes por hilo, envío de los últimos 12 al modelo, restauración del hilo más reciente al iniciar y título automático a partir del primer mensaje).
+- Endpoints `GET /api/conversations`, `POST /api/conversations`, `POST /api/conversations/select` y `POST`/`DELETE /api/conversations/delete`, además de barra de conversaciones (`Seleccionar conversación`, `Nueva`, `Eliminar`) en `ChatView.tsx` y limpieza del hilo activo mediante `/limpiar`.
+- Edición directa *inline* de notas existentes (`update_memory` en `memory_db.py` con detección de duplicados y reindexado FTS5, `POST /api/memories/update` y controles `Editar` / `Guardar cambios` / `Cancelar` en `NotesSheet.tsx`).
+- Métricas discretas por consulta (`duration_ms`, `rounds`, `tools_count` y tokens de entrada/salida/total extraídos de `response.completed` cuando están disponibles) dentro del desplegable cerrado por defecto en `MessageBubble.tsx`, conservando el protocolo SIWC y los callbacks previos.
+- Mutaciones protegidas por loopback, `Host`/`Origin`/`Sec-Fetch-Site`, CSRF y bloqueo `409` durante el chat; versión `0.9.0` en `pyproject.toml`.
+- Documentación sincronizada en español, inglés y portugués de Brasil; validación: **102 pruebas Python**, **15 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.8.1 — 2026-11-28
 
 - Tipografía del frontend actualizada a `Chakra Petch` y `Plus Jakarta Sans` (retirada `Pixelify Sans`) para mejorar la legibilidad de encabezados, niveles y controles sin modificar la CSP.

@@ -125,6 +125,21 @@ export interface ToolUse {
   name: string;
   ok: boolean;
 }
+export interface Metrics {
+  duration_ms: number;
+  rounds: number;
+  tools_count: number;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  total_tokens?: number | null;
+}
+export interface Thread {
+  id: number;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
 export interface Message {
   id: number;
   role: "user" | "assistant";
@@ -132,12 +147,18 @@ export interface Message {
   tools_used?: ToolUse[];
   lastUpdated?: string;
   freshness?: string;
+  metrics?: Metrics | null;
+  thread_id?: number | null;
+  thread?: Thread;
 }
 export interface ChatReply {
   reply: string;
   tools_used: ToolUse[];
   lastUpdated?: string;
   freshness?: string;
+  metrics?: Metrics;
+  thread_id?: number | null;
+  thread?: Thread;
 }
 export interface Memory {
   id: number;

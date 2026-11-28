@@ -1,6 +1,8 @@
 """Servidor de interfaz local: host/origen estrictos, CSRF y herramientas serializadas."""
 import ipaddress
+import inspect
 import json
+import time
 import secrets
 import socket
 import sqlite3
@@ -14,6 +16,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import requests
 from auth import CompanionError
 from inference import answer, list_models
+import memory_db
 from memory_db import list_memories, delete_memory, save_memory, search_memory
 from state_monitor import format_relative_time
 from tools import ToolRouter
@@ -114,6 +117,10 @@ class AppState:
         self.available_models = None
         self.models_lock = threading.Lock()
         self.history = []
+        self.active_thread_id = None
+        newest = memory_db.list_threads(limit=1)
+        if newest:
+            self.select_thread(newest[0]['id'])
         self.lock = threading.Lock()
         self.active_tools = []
         self.tools_lock = threading.Lock()
@@ -176,6 +183,54 @@ class AppState:
                 **self.freshness(), 'model': self.model, 'state_file': str(self.monitor.path),
                 'busy': busy, 'active_tools': active_tools, 'window': self.window.state()}
 
+    def select_thread(self, thread_id):
+        messages = memory_db.load_thread_messages(thread_id) if thread_id is not None else []
+        self.history = [
+            {'role': message['role'], 'content': message['content']}
+            for message in messages[-12:]
+        ]
+        self.active_thread_id = thread_id
+        return messages
+
+    def conversations(self, thread_id=None):
+        active_id = self.active_thread_id
+        if thread_id is None:
+            thread_id = active_id
+        return {'active_id': active_id, 'threads': memory_db.list_threads(),
+                'messages': memory_db.load_thread_messages(thread_id) if thread_id is not None else []}
+
+    def mutate_persistence(self, path, data):
+        if not self.lock.acquire(blocking=False):
+            raise ApiError(409, 'Hay una respuesta en curso. Espera a que termine.')
+        try:
+            if path == '/api/memories/update':
+                if set(data) != {'id', 'tema', 'contenido'}:
+                    raise ValueError('Se requieren id, tema y contenido.')
+                return memory_db.update_memory(data['id'], data['tema'], data['contenido'])
+            if path == '/api/conversations':
+                if set(data) - {'title'}:
+                    raise ValueError('Solo se admite title.')
+                thread = memory_db.create_thread(**data)
+                self.active_thread_id = thread['id']
+                self.history.clear()
+                return {**self.conversations(), 'thread': thread}
+            if set(data) != {'id'}:
+                raise ValueError('Se requiere solo id.')
+            thread_id = data['id']
+            if path == '/api/conversations/select':
+                if memory_db.get_thread(thread_id) is None:
+                    raise ApiError(404, 'Conversación no disponible.')
+                messages = self.select_thread(thread_id)
+                return {'active_id': thread_id, 'threads': memory_db.list_threads(),
+                        'messages': messages}
+            result = memory_db.delete_thread(thread_id)
+            if self.active_thread_id == thread_id:
+                newest = memory_db.list_threads(limit=1)
+                self.select_thread(newest[0]['id'] if newest else None)
+            return {**self.conversations(), **result}
+        finally:
+            self.lock.release()
+
     def chat(self, message):
         # Una peticion simultanea no debe bloquear silenciosamente y enviar otra inferencia.
         if not self.lock.acquire(blocking=False):
@@ -184,22 +239,45 @@ class AppState:
             with self.tools_lock:
                 self.active_tools = []
             if message == '/limpiar':
+                if self.active_thread_id is not None:
+                    memory_db.clear_thread_messages(self.active_thread_id)
                 self.history.clear()
                 return 200, {'reply': 'Historial limpiado; las memorias guardadas se conservan.',
-                             'tools_used': [], **self.freshness()}
+                             'tools_used': [], 'thread_id': self.active_thread_id, **self.freshness()}
             if message.startswith('/'):
                 return 400, {'error': 'Usa /limpiar o los controles de estado y memorias de la interfaz.'}
+            if chr(0) in message:
+                raise ValueError('Mensaje inválido.')
+            if self.active_thread_id is None:
+                self.active_thread_id = memory_db.create_thread()['id']
+            start = time.monotonic()
+            usage_box = {}
             used = []
+
+            def record_usage(summary):
+                usage_box.update(summary)
+
             def record_tool(name, ok):
                 tool = {'name': name, 'ok': bool(ok)}
                 used.append(tool)
                 with self.tools_lock:
                     self.active_tools.append(dict(tool))
-            reply = self.answer(message, self.model, self.history, self.router,
-                                on_tool_call=record_tool)
+            options = {'on_tool_call': record_tool}
+            if 'on_usage' in inspect.signature(self.answer).parameters:
+                options['on_usage'] = record_usage
+            reply = self.answer(message, self.model, self.history.copy(), self.router, **options)
+            metrics = {'duration_ms': usage_box.get('duration_ms', max(0, int((time.monotonic() - start) * 1000))),
+                       'rounds': usage_box.get('rounds', 1), 'tools_count': len(used)}
+            for key in ('input_tokens', 'output_tokens', 'total_tokens'):
+                if usage_box.get(key) is not None:
+                    metrics[key] = usage_box[key]
+            fresh = self.freshness()
+            saved = memory_db.append_chat_exchange(self.active_thread_id, message, reply, used,
+                                                   metrics, fresh['lastUpdated'])
             self.history.extend([{'role': 'user', 'content': message}, {'role': 'assistant', 'content': reply}])
             self.history = self.history[-12:]
-            return 200, {'reply': reply, 'tools_used': used, **self.freshness()}
+            return 200, {'reply': reply, 'tools_used': used, 'metrics': metrics,
+                         'thread_id': self.active_thread_id, 'thread': saved['thread'], **fresh}
         finally:
             with self.tools_lock:
                 self.active_tools = []
@@ -290,6 +368,20 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/models':
                 models = self.server.app.get_models()
                 self.json(200, {'current': self.server.app.model, 'models': models})
+            elif path == '/api/conversations':
+                values = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get('thread_id')
+                thread_id = None
+                if values is not None:
+                    try:
+                        if len(values) != 1 or not values[0].isascii() or not values[0].isdecimal():
+                            raise ValueError
+                        thread_id = int(values[0])
+                        thread = memory_db.get_thread(thread_id)
+                    except ValueError:
+                        raise ApiError(400, 'thread_id inválido.') from None
+                    if thread is None:
+                        raise ApiError(404, 'Conversación no disponible.')
+                self.json(200, self.server.app.conversations(thread_id))
             elif path == '/api/memories':
                 q = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get('q', [''])[0].strip()
                 if len(q) > 300 or '\x00' in q:
@@ -346,7 +438,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitted(mutation=True):
             return
         path = urlsplit(self.path).path
-        if path not in ('/api/chat', '/api/memories', '/api/memories/delete', '/api/model', '/api/window') or (self.command == 'DELETE' and path != '/api/memories/delete'):
+        persistence_paths = {'/api/memories/update', '/api/conversations',
+                             '/api/conversations/select', '/api/conversations/delete'}
+        post_paths = persistence_paths | {'/api/chat', '/api/memories', '/api/memories/delete',
+                                          '/api/model', '/api/window'}
+        delete_paths = {'/api/memories/delete', '/api/conversations/delete'}
+        if path not in (delete_paths if self.command == 'DELETE' else post_paths):
             self.json(404, {'error': 'Ruta no disponible.'})
             return
         try:
@@ -360,7 +457,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length).decode('utf-8'))
             if not isinstance(data, dict):
                 raise ValueError('Se requiere un objeto JSON.')
-            if path == '/api/window':
+            if path in persistence_paths:
+                self.json(200, self.server.app.mutate_persistence(path, data))
+            elif path == '/api/window':
                 status, result = self.server.app.window.update(data)
                 self.json(status, result)
             elif path == '/api/model':

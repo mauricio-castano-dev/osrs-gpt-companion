@@ -292,11 +292,18 @@ external CORS. Do not expose this desktop interface through port forwarding.
 | `POST /api/memories` | Save `{ "tema": "...", "contenido": "..." }`, with CSRF. |
 | `GET /api/ge?q=...` | Direct GE prices, no model call. |
 | `GET /api/wiki?q=...` | Wiki extract and links, no model call. |
+| `POST /api/memories/update` | Edit `{ "id": 3, "tema": "...", "contenido": "..." }`, with CSRF and duplicate checks. |
 | `POST /api/memories/delete` | Delete `{ "id": 3 }`, with a CSRF token. |
-| `POST /api/chat` | Send `{ "message": "..." }`; receive the reply, used tools, and report age. |
+| `GET /api/conversations` | List chat threads and messages for the active thread or `?thread_id=N`. |
+| `POST /api/conversations` | Create a new persistent conversation thread, with CSRF. |
+| `POST /api/conversations/select` | Switch the active thread (`{ "id": 1 }`) and reload its RAM context. |
+| `POST` / `DELETE /api/conversations/delete` | Delete a thread and cascade-delete its messages (`{ "id": 1 }`), with CSRF. |
+| `POST /api/chat` | Send `{ "message": "..." }`; receive the reply, used tools, `metrics`, `thread`, and report age. |
 
 Chat history is serialized with a lock; a second simultaneous query returns 409.
-History remains temporary and is lost when the server closes. APIs and pages
+In the web interface, conversations persist in `memories.sqlite3` (up to 60
+messages per thread, with the latest 12 sent to the model); `--cli` mode keeps
+history in memory only. APIs and pages
 use `Cache-Control: no-store`. OpenAI tokens never reach the browser; the CSRF
 token is separate and exists only for the local server session.
 
@@ -437,6 +444,26 @@ when available; missing values appear as «—». They are not guaranteed offers
 Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wiki
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
+
+### Persistent conversations, inline note editing, and metrics (0.9.0)
+
+The web interface persists multiple conversations in `memories.sqlite3` using
+`chat_threads` and `chat_messages` (`PRAGMA foreign_keys = ON` and
+`ON DELETE CASCADE`). On startup, the server restores the newest thread and loads
+up to **12 messages** into the context sent to the model, retaining up to
+**60 messages** per thread. From the chat thread bar you can switch threads,
+create a new one (`Nueva`, auto-titled from the first user message), or delete
+the current thread (`Eliminar`); `/limpiar` clears messages in the active thread.
+
+Under **Memorias**, each note supports inline editing (`Editar`,
+`Guardar cambios`, `Cancelar`) via `POST /api/memories/update`, with duplicate
+detection and FTS5 reindexing. Persistence mutations return `409` while a chat
+turn is running.
+
+Each assistant reply includes discreet metrics inside the closed-by-default
+disclosure in `MessageBubble.tsx`: duration (`ms` or `s`), round count, and
+token counts (`Entrada`, `Salida`, `Total`) captured from `response.completed`
+when available, leaving the SIWC protocol unchanged.
 
 ### UX polish, legibility, and collapsible sections (0.8.1)
 
@@ -579,14 +606,16 @@ osrs-gpt-companion/
 | `.auth/host.json` | Persistent installation identifier. |
 | `.auth/profile.dpapi` | Credentials encrypted for the current Windows user. |
 | `.auth/settings.json` | Last valid state path and model explicitly selected through CLI; written atomically. |
-| `memories.sqlite3` | Persistent goals and preferences; **not encrypted**. |
+| `memories.sqlite3` | Persistent goals, preferences, and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
 | Item catalog cache | OSRS Wiki mapping in RAM, expiring after six hours. |
 | `<character_name>.json` | Character Snapshot data in the folder you selected. |
 
 Git excludes credentials, local databases, character files, Python environments,
-and backups. Published examples are fictional. Chat history keeps the latest six
-exchanges in memory only. Persistent memory stores what is submitted to the tool;
-it does not automatically record a transcript of every conversation.
+and backups. Published examples are fictional. In `--cli` mode, chat history
+keeps the latest six exchanges in memory only; in the web interface, threads
+persist in `memories.sqlite3` (up to 60 messages per thread, with the latest 12
+sent to the model). Persistent memory stores what is submitted to the tool or
+saved manually; it does not automatically record a transcript of every conversation.
 
 `store: false` is an API parameter. It does not mean inference happens offline
 or that tool results remain exclusively on your PC.
@@ -609,9 +638,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 12 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 15 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 96 tests; its bundle check requires running
+is available. The Python suite has 102 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope
@@ -631,9 +660,9 @@ is available. The Python suite has 96 tests; its bundle check requires running
 - [x] OSRS Wiki and Grand Exchange price queries.
 - [x] Character file selection through CLI and persistent path/model preferences.
 - [x] Local memory listing and deletion by ID.
-- [ ] Direct editing of existing memories.
+- [x] Direct editing of existing memories.
 - [x] Executed tool names, a UI callback, and a local state command.
-- [ ] Detailed usage metrics per request.
+- [x] Detailed usage metrics per request.
 
 Checked items are implemented; unchecked items are planned improvements.
 

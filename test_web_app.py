@@ -52,6 +52,41 @@ class WebTests(unittest.TestCase):
         return self.http.post(self.base + path, json=data,
                               headers={'X-CSRF-Token': self.server.app.csrf, **headers}, timeout=5)
 
+    def test_conversation_lifecycle_restores_history_and_metrics(self):
+        first = self.post('/api/chat', {'message': 'Example first question'}).json()
+        thread_id = first['thread_id']
+        self.assertEqual(first['metrics']['tools_count'], 1)
+        restored = web_app.AppState(self.monitor, 'test-model', answer_fn=self.answer)
+        self.assertEqual(restored.active_thread_id, thread_id)
+        self.assertEqual(restored.history[0]['content'], 'Example first question')
+        second = self.post('/api/conversations', {'title': 'Example second'}).json()
+        self.assertEqual(second['messages'], [])
+        previous = self.http.get(self.base + f'/api/conversations?thread_id={thread_id}', timeout=5).json()
+        self.assertEqual(previous['active_id'], second['active_id'])
+        self.assertEqual(previous['messages'][-1]['metrics'], first['metrics'])
+        self.assertEqual(self.post('/api/conversations/select', {'id': thread_id}).status_code, 200)
+        self.assertEqual(self.post('/api/chat', {'message': '/limpiar'}).json()['thread_id'], thread_id)
+        self.assertEqual(memory_db.load_thread_messages(thread_id), [])
+        deleted = self.http.delete(self.base + '/api/conversations/delete', json={'id': thread_id},
+                                   headers={'X-CSRF-Token': self.server.app.csrf}, timeout=5)
+        self.assertEqual(deleted.json()['active_id'], second['active_id'])
+        self.assertEqual(self.post('/api/conversations/select', {'id': thread_id}).status_code, 404)
+        self.answer.assert_called_once()
+
+    def test_persistence_mutations_validate_csrf_payload_and_busy_lock(self):
+        key = memory_db.save_memory('Example', 'Old text')['id']
+        data = {'id': key, 'tema': 'Example', 'contenido': 'New text'}
+        self.assertEqual(self.post('/api/memories/update', data, **{'X-CSRF-Token': 'wrong'}).status_code, 403)
+        with self.server.app.lock:
+            self.assertEqual(self.post('/api/memories/update', data).status_code, 409)
+            self.assertEqual(self.post('/api/conversations', {}).status_code, 409)
+        self.assertEqual(self.post('/api/memories/update', {**data, 'id': True}).status_code, 400)
+        self.assertTrue(self.post('/api/memories/update', data).json()['updated'])
+        for query, status in [('0', 400), ('1&thread_id=2', 400), ('999', 404)]:
+            self.assertEqual(self.http.get(self.base + '/api/conversations?thread_id=' + query,
+                                           timeout=5).status_code, status)
+        self.answer.assert_not_called()
+
     def test_status_and_assets_are_local_and_do_not_call_model(self):
         self.assertEqual(self.server.server_address[0], '127.0.0.1')
         result = self.http.get(self.base + '/api/status', timeout=5)

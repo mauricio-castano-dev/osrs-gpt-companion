@@ -296,11 +296,18 @@ interface de desktop por redirecionamento de portas.
 | `POST /api/memories` | Salva `{ "tema": "...", "contenido": "..." }`, com CSRF. |
 | `GET /api/ge?q=...` | Preços GE diretos, sem modelo. |
 | `GET /api/wiki?q=...` | Extrato e links da Wiki, sem modelo. |
+| `POST /api/memories/update` | Edita `{ "id": 3, "tema": "...", "contenido": "..." }`, com CSRF e detecção de duplicatas. |
 | `POST /api/memories/delete` | Exclui `{ "id": 3 }`, com token CSRF. |
-| `POST /api/chat` | Envia `{ "message": "..." }`; recebe resposta, ferramentas e idade do reporte. |
+| `GET /api/conversations` | Lista conversas e mensagens do fio ativo ou `?thread_id=N`. |
+| `POST /api/conversations` | Cria uma nova conversa persistente, com CSRF. |
+| `POST /api/conversations/select` | Alterna para a conversa `{ "id": 1 }` e recarrega seu contexto em RAM. |
+| `POST` / `DELETE /api/conversations/delete` | Exclui uma conversa e suas mensagens em cascata (`{ "id": 1 }`), com CSRF. |
+| `POST /api/chat` | Envia `{ "message": "..." }`; recebe resposta, ferramentas, `metrics`, `thread` e idade do reporte. |
 
 O histórico do chat é serializado com um lock; uma segunda consulta simultânea
-retorna 409. O histórico é temporário e se perde ao fechar o servidor. APIs e
+retorna 409. Na interface web, as conversas persistem em `memories.sqlite3`
+(até 60 mensagens por fio, enviando as últimas 12 ao modelo); o modo `--cli`
+mantém o histórico apenas em memória. APIs e
 páginas usam `Cache-Control: no-store`. Tokens da OpenAI não chegam ao navegador;
 o token CSRF é independente e existe apenas durante a sessão local do servidor.
 
@@ -447,6 +454,27 @@ A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
 
+### Conversas persistentes, edição de notas e métricas (0.9.0)
+
+A interface web persiste múltiplas conversas em `memories.sqlite3` por meio de
+`chat_threads` e `chat_messages` (`PRAGMA foreign_keys = ON` e exclusão em
+cascata `ON DELETE CASCADE`). Ao iniciar, o servidor restaura a conversa mais
+recente e carrega até **12 mensagens** no contexto enviado ao modelo, retendo
+até **60 mensagens** por conversa. Pela barra de conversas do chat é possível
+alternar fios, criar um novo (`Nueva`, com título automático a partir da
+primeira mensagem) ou excluir o atual (`Eliminar`); `/limpiar` limpa as
+mensagens da conversa ativa.
+
+Em **Memorias**, cada nota conta com edição direta *inline* (`Editar`,
+`Guardar cambios`, `Cancelar`) via `POST /api/memories/update`, com detecção
+de duplicatas e reindexação FTS5. Mutações de persistência retornam `409`
+enquanto houver um turno de chat em andamento.
+
+Cada resposta do assistente inclui métricas discretas dentro do bloco recolhível
+fechado por padrão em `MessageBubble.tsx`: duração (`ms` ou `s`), número de
+rodadas e contagem de tokens (`Entrada`, `Salida`, `Total`) capturados de
+`response.completed` quando disponíveis, mantendo intacto o protocolo SIWC.
+
 ### Polimento de UX, legibilidade e seções recolhíveis (0.8.1)
 
 A interface React substitui `Pixelify Sans` por **Chakra Petch** em títulos,
@@ -588,15 +616,17 @@ osrs-gpt-companion/
 | `.auth/host.json` | Identificador persistente da instalação. |
 | `.auth/profile.dpapi` | Credenciais criptografadas para o usuário atual do Windows. |
 | `.auth/settings.json` | Último caminho de estado válido e modelo escolhidos explicitamente pela CLI; gravação atômica. |
-| `memories.sqlite3` | Metas e preferências persistentes; **sem criptografia**. |
+| `memories.sqlite3` | Metas, preferências e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
 | Cache do catálogo | Mapping de itens da OSRS Wiki em RAM; expira após seis horas. |
 | `<nome_do_personagem>.json` | Dados exportados pelo Character Snapshot na pasta escolhida. |
 
 O Git exclui credenciais, bancos de dados locais, arquivos dos personagens,
-ambientes Python e backups. Os exemplos publicados são fictícios. O histórico
-mantém as últimas seis trocas apenas em memória. A memória persistente armazena
-o que é enviado à ferramenta; não grava automaticamente uma transcrição de
-todas as conversas.
+ambientes Python e backups. Os exemplos publicados são fictícios. No modo `--cli`,
+o histórico mantém as últimas seis trocas apenas em memória; na interface web,
+as conversas persistem em `memories.sqlite3` (até 60 mensagens por fio, com as
+últimas 12 enviadas ao modelo). A memória persistente armazena o que é enviado
+à ferramenta ou anotado manualmente; não grava automaticamente uma transcrição
+de todas as conversas.
 
 `store: false` é um parâmetro da API. Isso não significa que a inferência aconteça
 offline ou que os resultados das ferramentas permaneçam exclusivamente no seu PC.
@@ -619,9 +649,9 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa 12 testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 15 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 96 testes; a verificação do
+quando Node está disponível. A suíte Python tem 102 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual
@@ -641,9 +671,9 @@ bundle exige executar `npm run build` antes.
 - [x] Integração de consultas à OSRS Wiki e aos preços do Grand Exchange.
 - [x] Seleção do arquivo do personagem pela CLI e persistência de caminho/modelo.
 - [x] Listagem e exclusão local de memórias por ID.
-- [ ] Edição direta de memórias existentes.
+- [x] Edição direta de memórias existentes.
 - [x] Nomes das ferramentas executadas, callback para UI e consulta local do estado.
-- [ ] Métricas detalhadas de consumo por consulta.
+- [x] Métricas detalhadas de consumo por consulta.
 
 As tarefas marcadas estão implementadas; as pendentes são melhorias planejadas.
 

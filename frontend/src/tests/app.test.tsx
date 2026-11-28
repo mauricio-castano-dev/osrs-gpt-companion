@@ -61,6 +61,7 @@ beforeEach(() => {
     }
     if (path === "/api/models")
       return { models: [{ slug: "demo", display_name: "Demo" }] } as never;
+    if (path === "/api/conversations") return {} as never;
     if (path.startsWith("/api/memories"))
       return (body ? { saved: true, id: 1 } : { memories: [] }) as never;
     if (path.startsWith("/api/bank"))
@@ -97,6 +98,89 @@ beforeEach(() => {
   });
 });
 describe("RuneScribe modular frontend", () => {
+  it("hydrates and manages conversations without asking the model", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    const first = { id: 1, title: "Quest Cape" };
+    const second = { id: 2, title: "Nueva conversación" };
+    const messages = [{ id: 1, role: "user", content: "Historial de Quest Cape" }];
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      if (path === "/api/conversations")
+        return (body
+          ? { active_id: 2, threads: [second, first], messages: [] }
+          : { active_id: 1, threads: [first], messages }) as never;
+      if (path === "/api/conversations/select")
+        return { active_id: 1, threads: [second, first], messages } as never;
+      if (path === "/api/conversations/delete")
+        return { active_id: 2, threads: [second], messages: [] } as never;
+      return fallback(path, body, signal);
+    });
+    render(<App />);
+    const select = screen.getByRole("combobox", { name: "Seleccionar conversación" });
+    await screen.findByText("Historial de Quest Cape");
+    expect(select).toHaveValue("1");
+    fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    await waitFor(() => expect(select).toHaveValue("2"));
+    expect(screen.queryByText("Historial de Quest Cape")).not.toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "1" } });
+    await screen.findByText("Historial de Quest Cape");
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar conversación actual" }));
+    await waitFor(() => expect(select).toHaveValue("2"));
+    expect(screen.queryByRole("option", { name: "Quest Cape" })).not.toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith("/api/conversations", {});
+    expect(api).toHaveBeenCalledWith("/api/conversations/select", { id: 1 });
+    expect(api).toHaveBeenCalledWith("/api/conversations/delete", { id: 1 });
+    expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/chat")).toBe(false);
+  });
+
+  it("edits a saved note inline and displays its content as text", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    let note = { id: 1, tema: "Meta", contenido: "Quest Cape" };
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      if (path === "/api/memories/update") {
+        note = body as typeof note;
+        return { updated: true, ...note } as never;
+      }
+      if (path === "/api/memories") return { memories: [note] } as never;
+      return fallback(path, body, signal);
+    });
+    const { container } = render(<App />);
+    fireEvent.click(within(screen.getByRole("navigation", {
+      name: "Navegación principal",
+    })).getByRole("button", { name: "Notas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Editar memoria 1: Meta" }));
+    const contenido = "<img src=x>Quest Cape";
+    fireEvent.change(screen.getByLabelText("Editar tema de la nota"), {
+      target: { value: "Misiones" },
+    });
+    fireEvent.change(screen.getByLabelText("Editar contenido de la nota"), {
+      target: { value: contenido },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await screen.findByText("Cambios guardados.");
+    await screen.findByText(contenido);
+    expect(api).toHaveBeenCalledWith("/api/memories/update", {
+      id: 1, tema: "Misiones", contenido,
+    });
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("keeps metrics inside a closed disclosure even without tools", () => {
+    render(<MessageBubble message={{
+      id: 1, role: "assistant", content: "Example answer",
+      metrics: {
+        duration_ms: 1500, rounds: 1, tools_count: 0,
+        input_tokens: 320, output_tokens: 140, total_tokens: 460,
+      },
+    }} />);
+    const details = screen.getByText("Detalles de la respuesta")
+      .closest("details.tool-details") as HTMLElement;
+    expect(details).not.toHaveAttribute("open");
+    expect(within(details).getByText("1.5 s")).toBeInTheDocument();
+    expect(within(details).getByText("1 ronda")).toBeInTheDocument();
+    const tokens = within(details).getByText("Entrada: 320 · Salida: 140 · Total: 460 tokens");
+    expect(tokens.closest(".metrics-row")).toBeInTheDocument();
+  });
+
   it("renders tool labels inside a closed disclosure", () => {
     const { container } = render(
       <MessageBubble message={{

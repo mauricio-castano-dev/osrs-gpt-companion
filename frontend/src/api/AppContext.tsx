@@ -12,8 +12,14 @@ import type {
   Message,
   Model,
   Status,
+  Thread,
   WindowState,
 } from "@/types/osrs";
+interface Conversations {
+  threads?: Thread[];
+  active_id?: number | null;
+  messages?: Message[];
+}
 interface State {
   status: Status | null;
   connected: boolean;
@@ -22,6 +28,11 @@ interface State {
   setError: (s: string) => void;
   models: Model[];
   messages: Message[];
+  threads: Thread[];
+  activeThreadId: number | null;
+  createThread: () => Promise<void>;
+  selectThread: (id: number) => Promise<void>;
+  deleteThread: (id: number) => Promise<void>;
   ask: (text: string) => Promise<boolean>;
   changeModel: (slug: string) => Promise<void>;
   notesRevision: number;
@@ -37,6 +48,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [error, setError] = useState(""),
     [models, setModels] = useState<Model[]>([]),
     [messages, setMessages] = useState<Message[]>([]),
+    [threads, setThreads] = useState<Thread[]>([]),
+    [activeThreadId, setActiveThreadId] = useState<number | null>(null),
+    [hydrating, setHydrating] = useState(true),
     [notesRevision, setNotes] = useState(0),
     [windowPending, setWindowPending] = useState(false);
   const pendingRef = useRef(false),
@@ -79,36 +93,91 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
     return () => abort.abort();
   }, []);
-  const busy = pending || !!status?.busy;
-  async function ask(text: string) {
-    if (pendingRef.current || status?.busy) return false;
+  useEffect(() => {
+    const abort = new AbortController();
+    api<Conversations>("/api/conversations", undefined, abort.signal)
+      .then((data) => {
+        if (!abort.signal.aborted) applyConversations(data);
+      })
+      .catch((err) => {
+        if (!abort.signal.aborted) setError(errorText(err));
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setHydrating(false);
+      });
+    return () => abort.abort();
+  }, []);
+  const busy = hydrating || pending || !!status?.busy;
+  function applyConversations(data: Conversations) {
+    setThreads(data.threads ?? []);
+    setActiveThreadId(data.active_id ?? null);
+    setMessages(data.messages ?? []);
+  }
+  async function updateConversations(path: string, body: { id?: number }) {
+    if (busy || pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
     setError("");
+    try {
+      applyConversations(await api<Conversations>(path, body));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  }
+  const createThread = () => updateConversations("/api/conversations", {});
+  const selectThread = (id: number) =>
+    updateConversations("/api/conversations/select", { id });
+  const deleteThread = (id: number) =>
+    updateConversations("/api/conversations/delete", { id });
+  async function ask(text: string) {
+    if (busy || pendingRef.current) return false;
+    pendingRef.current = true;
+    setPending(true);
+    setError("");
+    const userId = --id.current;
     if (text !== "/limpiar")
       setMessages((old) => [
         ...old,
-        { id: ++id.current, role: "user", content: text },
+        { id: userId, role: "user", content: text },
       ]);
     try {
       const reply = await api<ChatReply>("/api/chat", { message: text });
-      if (text === "/limpiar") setMessages([]);
-      else
-        setMessages((old) => [
-          ...old,
-          {
-            id: ++id.current,
-            role: "assistant",
-            content: reply.reply,
-            ...reply,
-          },
-        ]);
+      if (reply.thread_id !== undefined) setActiveThreadId(reply.thread_id);
+      if (reply.thread) {
+        const thread = reply.thread;
+        setThreads((old) => [thread, ...old.filter(({ id }) => id !== thread.id)].slice(0, 30));
+      }
+      if (text === "/limpiar") {
+        setMessages([]);
+        setThreads((old) => {
+          const thread = old.find(({ id }) => id === reply.thread_id);
+          return thread
+            ? [{ ...thread, message_count: 0 }, ...old.filter(({ id }) => id !== thread.id)]
+            : old;
+        });
+      } else {
+        const assistant: Message = {
+          id: --id.current,
+          role: "assistant",
+          content: reply.reply,
+          tools_used: reply.tools_used,
+          metrics: reply.metrics,
+          thread_id: reply.thread_id,
+          lastUpdated: reply.lastUpdated,
+          freshness: reply.freshness,
+        };
+        setMessages((old) => [...old, assistant].slice(-60));
+      }
       setNotes((n) => n + 1);
       setStatus((old) =>
         old ? { ...old, busy: false, active_tools: [] } : old,
       );
       return true;
     } catch (err) {
+      setMessages((old) => old.filter(({ id }) => id !== userId));
       setError(errorText(err));
       return false;
     } finally {
@@ -161,6 +230,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setError,
         models,
         messages,
+        threads,
+        activeThreadId,
+        createThread,
+        selectThread,
+        deleteThread,
         ask,
         changeModel,
         notesRevision,

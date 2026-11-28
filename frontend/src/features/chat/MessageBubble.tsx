@@ -1,5 +1,5 @@
 import ReactMarkdown from "react-markdown";
-import type { Message } from "@/types/osrs";
+import type { Message, Metrics } from "@/types/osrs";
 import { relative } from "@/lib/format";
 import { GameIcon } from "@/components/ui/game-icon";
 const tools: Record<string, [icon: string, label: string]> = {
@@ -12,6 +12,7 @@ const tools: Record<string, [icon: string, label: string]> = {
   recall_agent_memory: ["recall", "Consultar notas"],
 };
 export function MessageBubble({ message }: { message: Message }) {
+  const used = message.tools_used ?? [];
   return (
     <article className={`message-bubble ${message.role}`}>
       <small>{message.role === "user" ? "Tú" : "RuneScribe"}</small>
@@ -37,11 +38,15 @@ export function MessageBubble({ message }: { message: Message }) {
           message.content
         )}
       </div>
-      {!!message.tools_used?.length && (
+      {(used.length > 0 || Boolean(message.metrics)) && (
         <details className="tool-details">
-          <summary>Consultas realizadas ({message.tools_used.length})</summary>
-          <div className="tool-chips">
-            {message.tools_used.map((tool, i) => {
+          <summary>
+            {used.length
+              ? `Consultas realizadas (${used.length})`
+              : "Detalles de la respuesta"}
+          </summary>
+          {used.length > 0 && <div className="tool-chips">
+            {used.map((tool, i) => {
               const [icon, label] = Object.prototype.hasOwnProperty.call(tools, tool.name)
                 ? tools[tool.name]
                 : ["quests", "Consulta local"];
@@ -53,7 +58,8 @@ export function MessageBubble({ message }: { message: Message }) {
                 </span>
               );
             })}
-          </div>
+          </div>}
+          {message.metrics && <ResponseMetrics metrics={message.metrics} />}
         </details>
       )}
       {message.lastUpdated && (
@@ -62,5 +68,23 @@ export function MessageBubble({ message }: { message: Message }) {
         </small>
       )}
     </article>
+  );
+}
+
+function ResponseMetrics({ metrics }: { metrics: Metrics }) {
+  const { duration_ms, rounds, input_tokens, output_tokens, total_tokens } = metrics;
+  const tokens = [
+    ["Entrada", input_tokens],
+    ["Salida", output_tokens],
+    ["Total", total_tokens],
+  ].flatMap(([label, count]) =>
+    typeof count === "number" ? [`${label}: ${count}`] : [],
+  );
+  return (
+    <div className="metrics-row">
+      <span>{duration_ms < 1000 ? `${duration_ms} ms` : `${(duration_ms / 1000).toFixed(1)} s`}</span>
+      <span>{rounds} {rounds === 1 ? "ronda" : "rondas"}</span>
+      {tokens.length > 0 && <span>{tokens.join(" · ")} tokens</span>}
+    </div>
   );
 }

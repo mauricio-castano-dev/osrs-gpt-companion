@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import { api, errorText } from "@/api/client";
 import { useApp } from "@/api/AppContext";
 import { useQuery } from "@/hooks/useQuery";
@@ -14,7 +15,8 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
     [revision, setRevision] = useState(0),
     [saving, setSaving] = useState(false),
     [feedback, setFeedback] = useState(""),
-    [failure, setFailure] = useState("");
+    [failure, setFailure] = useState(""),
+    [draft, setDraft] = useState<Memory | null>(null);
   const q = useDebounce(search.trim());
   const { data, error, loading } = useQuery<{ memories: Memory[] }>(
     "/api/memories" + (q ? "?q=" + encodeURIComponent(q) : ""),
@@ -24,7 +26,7 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
     if (data) onCount?.(data.memories.length);
   }, [data, onCount]);
   async function save() {
-    if (saving) return;
+    if (busy || saving) return;
     setSaving(true);
     setFailure("");
     setFeedback("");
@@ -37,6 +39,34 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
         value.duplicate ? "La nota ya estaba guardada." : "Nota guardada.",
       );
       setRevision((n) => n + 1);
+    } catch (err) {
+      setFailure(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function saveEdit() {
+    if (!draft || busy || saving) return;
+    const { id, tema, contenido } = draft;
+    setSaving(true);
+    setFailure("");
+    setFeedback("");
+    try {
+      const result = await api<{ updated: boolean; duplicate?: boolean }>(
+        "/api/memories/update",
+        { id, tema, contenido },
+      );
+      if (result.duplicate) {
+        setFailure("Ya existe otra nota con ese tema y contenido.");
+      } else if (result.updated) {
+        setDraft(null);
+        setFeedback("Cambios guardados.");
+        setRevision((n) => n + 1);
+      } else {
+        setDraft(null);
+        setFailure("La nota ya no está disponible.");
+        setRevision((n) => n + 1);
+      }
     } catch (err) {
       setFailure(errorText(err));
     } finally {
@@ -114,15 +144,70 @@ export function NotesSheet({ onCount }: { onCount?: (count: number) => void }) {
                 <strong>{note.tema}</strong>
                 <p>{note.contenido}</p>
                 <small>MEMORIA #{note.id}</small>
+                {draft?.id === note.id && (
+                  <form
+                    className="memory-edit-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void saveEdit();
+                    }}
+                  >
+                    <input
+                      aria-label="Editar tema de la nota"
+                      value={draft.tema}
+                      onChange={(e) => setDraft({ ...draft, tema: e.target.value })}
+                      maxLength={200}
+                      disabled={saving}
+                      required
+                    />
+                    <textarea
+                      aria-label="Editar contenido de la nota"
+                      value={draft.contenido}
+                      onChange={(e) => setDraft({ ...draft, contenido: e.target.value })}
+                      maxLength={8000}
+                      disabled={saving}
+                      required
+                    />
+                    <div className="memory-actions">
+                      <Button type="submit" disabled={busy || saving}>Guardar cambios</Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() => {
+                          setDraft(null);
+                          setFailure("");
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </form>
+                )}
               </div>
-              <Button
+              <div className="memory-actions">
+                <Button
+                  aria-label={`Editar memoria ${note.id}: ${note.tema}`}
+                  variant="ghost"
+                  disabled={busy || saving}
+                  onClick={() => {
+                    setDraft(note);
+                    setFailure("");
+                    setFeedback("");
+                  }}
+                >
+                  <Pencil aria-hidden="true" />
+                  Editar
+                </Button>
+                <Button
                 aria-label={`Olvidar memoria ${note.id}: ${note.tema}`}
                 variant="ghost"
-                disabled={busy}
+                disabled={busy || saving}
                 onClick={() => void remove(note.id)}
               >
                 ✕
-              </Button>
+                </Button>
+              </div>
             </article>
           ))
         )}

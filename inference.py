@@ -1,4 +1,6 @@
+import inspect
 import json
+import time
 from tools import TOOLS
 from auth import HTTP, RESOURCE, USAGE, CompanionError, access_token, check_http, json_request
 
@@ -72,7 +74,20 @@ anuncies que guardaste una memoria hasta recibir confirmacion.
 '''
 
 
-def response_round(model, items):
+def _usage(resp):
+    raw = resp.get('usage')
+    if not isinstance(raw, dict):
+        return None
+    counts = {key: raw.get(key) for key in ('input_tokens', 'output_tokens', 'total_tokens')}
+    for details, key in (('input_tokens_details', 'cached_tokens'),
+                         ('output_tokens_details', 'reasoning_tokens')):
+        values = raw.get(details)
+        if isinstance(values, dict):
+            counts[key] = values.get(key)
+    return {key: value for key, value in counts.items() if type(value) is int and value >= 0}
+
+
+def response_round(model, items, usage_out=None):
     payload = {'model': model, 'store': False, 'stream': True,
                'input': items, 'tools': TOOLS,
                'include': ['reasoning.encrypted_content']}
@@ -93,21 +108,32 @@ def response_round(model, items):
         for event in sse_events(response.iter_lines(chunk_size=1024, decode_unicode=True)):
             kind = event.get('type')
             if kind == 'response.completed':
-                output = event.get('response', {}).get('output')
+                resp = event.get('response')
+                output = resp.get('output') if isinstance(resp, dict) else None
                 if not isinstance(output, list):
                     raise CompanionError('La respuesta no contiene output valido.')
+                if isinstance(usage_out, list):
+                    counts = _usage(resp)
+                    if counts is not None:
+                        usage_out.append(counts)
                 return output
             if kind in ('response.failed', 'response.incomplete', 'error'):
                 raise CompanionError(f'Respuesta sin completar ({kind}). Revisa {USAGE}')
     raise CompanionError('Stream interrumpido; no se ejecutaron herramientas de esta respuesta.')
 
 
-def answer(question, model, history, router, on_tool_call=None):
+def answer(question, model, history, router, on_tool_call=None, on_usage=None):
+    start = time.monotonic()
+    usage_rounds = []
+    accepts_usage = 'usage_out' in inspect.signature(response_round).parameters
     items = [{'role': 'system', 'content': SYSTEM}, *history,
              {'role': 'user', 'content': question}]
     executed = {}
-    for _ in range(8):
-        output = response_round(model, items)
+    for rounds in range(1, 9):
+        if accepts_usage:
+            output = response_round(model, items, usage_out=usage_rounds)
+        else:
+            output = response_round(model, items)
         # Se reenvian tambien los items de razonamiento, necesarios con store=false.
         items.extend(output)
         calls = [item for item in output if item.get('type') == 'function_call']
@@ -119,6 +145,16 @@ def answer(question, model, history, router, on_tool_call=None):
             text = '\n'.join(texts).strip()
             if not text:
                 raise CompanionError('El agente termino sin texto ni llamadas a herramientas.')
+            if callable(on_usage):
+                summary = {'rounds': rounds, 'tools_count': len(executed),
+                           'duration_ms': max(0, int((time.monotonic() - start) * 1000))}
+                for key in ('input_tokens', 'output_tokens', 'total_tokens'):
+                    values = [usage[key] for usage in usage_rounds if key in usage]
+                    summary[key] = sum(values) if values else None
+                try:
+                    on_usage(summary)
+                except Exception:
+                    pass
             return text
         if len(calls) > 24 - len(executed):
             raise CompanionError('Limite de 24 llamadas por turno alcanzado.')

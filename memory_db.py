@@ -1,5 +1,7 @@
 """Memoria local FTS5 por tokens: AND primero, OR como alternativa."""
+import json
 import re
+from datetime import datetime, timezone
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -14,7 +16,20 @@ def _connect():
         connection.execute('''CREATE VIRTUAL TABLE IF NOT EXISTS memories USING fts5(
             tema, contenido, created_at UNINDEXED, tokenize='unicode61'
         )''')
-        connection.commit()
+        connection.executescript('''
+            PRAGMA foreign_keys = ON;
+            CREATE TABLE IF NOT EXISTS chat_threads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                thread_id INTEGER NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+                role TEXT NOT NULL CHECK(role IN ('user', 'assistant')), content TEXT NOT NULL,
+                tools_json TEXT, metrics_json TEXT, last_updated TEXT, created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);
+        ''')
         return connection
     except BaseException:
         connection.close()
@@ -76,3 +91,148 @@ def delete_memory(memory_id):
         connection.execute('BEGIN IMMEDIATE')
         cursor = connection.execute('DELETE FROM memories WHERE rowid = ?', (memory_id,))
         return {'deleted': cursor.rowcount > 0, 'id': memory_id}
+
+
+
+def _integer(value, maximum=2**63 - 1):
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= maximum:
+        raise ValueError('Entero fuera del rango permitido.')
+    return value
+
+
+def update_memory(memory_id, tema, contenido):
+    _integer(memory_id)
+    tema, contenido = _text(tema, 200), _text(contenido, 8000)
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        result = {'updated': False, 'id': memory_id}
+        if not connection.execute('SELECT 1 FROM memories WHERE rowid = ?', (memory_id,)).fetchone():
+            return result
+        if connection.execute(
+            'SELECT 1 FROM memories WHERE rowid != ? AND tema = ? AND contenido = ?',
+            (memory_id, tema, contenido),
+        ).fetchone():
+            return {**result, 'duplicate': True}
+        connection.execute('UPDATE memories SET tema = ?, contenido = ? WHERE rowid = ?',
+                           (tema, contenido, memory_id))
+        return {**result, 'updated': True, 'tema': tema, 'contenido': contenido}
+
+
+DEFAULT_TITLE = 'Nueva conversación'
+THREAD_SELECT = '''
+    SELECT t.*, (SELECT count(*) FROM chat_messages WHERE thread_id = t.id) AS message_count
+    FROM chat_threads AS t
+'''
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec='microseconds')
+
+
+def _thread(connection, thread_id):
+    row = connection.execute(THREAD_SELECT + ' WHERE t.id = ?', (thread_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_threads(limit=30):
+    _integer(limit, 100)
+    with closing(_connect()) as connection:
+        return [dict(row) for row in connection.execute(
+            THREAD_SELECT + ' ORDER BY t.updated_at DESC, t.id DESC LIMIT ?', (limit,)
+        )]
+
+
+def create_thread(title=DEFAULT_TITLE):
+    title = _text(title, 120)
+    now = _now()
+    with closing(_connect()) as connection, connection:
+        cursor = connection.execute(
+            'INSERT INTO chat_threads(title, created_at, updated_at) VALUES (?, ?, ?)',
+            (title, now, now),
+        )
+        return _thread(connection, cursor.lastrowid)
+
+
+def get_thread(thread_id):
+    _integer(thread_id)
+    with closing(_connect()) as connection:
+        return _thread(connection, thread_id)
+
+
+def delete_thread(thread_id):
+    _integer(thread_id)
+    with closing(_connect()) as connection, connection:
+        cursor = connection.execute('DELETE FROM chat_threads WHERE id = ?', (thread_id,))
+        return {'deleted': cursor.rowcount > 0, 'id': thread_id}
+
+
+def load_thread_messages(thread_id, limit=60):
+    _integer(thread_id)
+    _integer(limit, 200)
+    with closing(_connect()) as connection:
+        rows = connection.execute(
+            'SELECT * FROM chat_messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?', (thread_id, limit)
+        ).fetchall()
+        return [
+            {'id': row['id'], 'role': row['role'], 'content': row['content'],
+             'tools_used': json.loads(row['tools_json']) if row['tools_json'] else [],
+             'metrics': json.loads(row['metrics_json']) if row['metrics_json'] else None,
+             'lastUpdated': row['last_updated'], 'created_at': row['created_at']}
+            for row in reversed(rows)
+        ]
+
+
+def append_chat_exchange(thread_id, user_content, assistant_content, tools_used=None,
+                         metrics=None, last_updated=None):
+    _integer(thread_id)
+    user_content = _text(user_content, 8000)
+    if not isinstance(assistant_content, str) or not assistant_content.strip() or chr(0) in assistant_content:
+        raise ValueError('Respuesta inválida.')
+    if tools_used is not None and (not isinstance(tools_used, list) or any(
+        not isinstance(tool, dict) or set(tool) != {'name', 'ok'}
+        or not isinstance(tool['name'], str) or not isinstance(tool['ok'], bool)
+        for tool in tools_used
+    )):
+        raise ValueError('Consultas inválidas.')
+    if metrics is not None and (not isinstance(metrics, dict) or any(
+        key not in {'duration_ms', 'rounds', 'tools_count', 'input_tokens', 'output_tokens', 'total_tokens'}
+        or (value is not None and (type(value) is not int or value < 0))
+        for key, value in metrics.items()
+    )):
+        raise ValueError('Métricas inválidas.')
+    if last_updated is not None:
+        _text(last_updated, 128)
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        thread = _thread(connection, thread_id)
+        if thread is None:
+            raise ValueError('Conversación no disponible.')
+        now = _now()
+        user = connection.execute(
+            "INSERT INTO chat_messages(thread_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
+            (thread_id, user_content, now),
+        )
+        assistant = connection.execute(
+            "INSERT INTO chat_messages(thread_id, role, content, tools_json, metrics_json, last_updated, created_at) "
+            "VALUES (?, 'assistant', ?, ?, ?, ?, ?)",
+            (thread_id, assistant_content, json.dumps(tools_used or []), json.dumps(metrics), last_updated, now),
+        )
+        connection.execute(
+            'DELETE FROM chat_messages WHERE id IN (SELECT id FROM chat_messages '
+            'WHERE thread_id = ? ORDER BY id DESC LIMIT -1 OFFSET 60)', (thread_id,)
+        )
+        title = thread['title']
+        if title == DEFAULT_TITLE:
+            title = ' '.join(user_content.split())[:60].rstrip()
+        connection.execute('UPDATE chat_threads SET title = ?, updated_at = ? WHERE id = ?',
+                           (title, now, thread_id))
+        return {'thread': _thread(connection, thread_id),
+                'user_id': user.lastrowid, 'assistant_id': assistant.lastrowid}
+
+
+def clear_thread_messages(thread_id):
+    _integer(thread_id)
+    with closing(_connect()) as connection, connection:
+        connection.execute('DELETE FROM chat_messages WHERE thread_id = ?', (thread_id,))
+        connection.execute('UPDATE chat_threads SET updated_at = ? WHERE id = ?', (_now(), thread_id))
+        return {'cleared': True, 'id': thread_id}

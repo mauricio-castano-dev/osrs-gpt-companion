@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Plus, Send, Trash2 } from "lucide-react";
 import { useApp } from "@/api/AppContext";
 import { Button } from "@/components/ui/button";
 import { MessageBubble } from "./MessageBubble";
@@ -10,7 +10,10 @@ const suggestions = [
   "Recuerda que quiero conseguir la Quest Cape.",
 ];
 export function ChatView() {
-  const { messages, ask, busy, error } = useApp();
+  const {
+    messages, ask, busy, error, threads, activeThreadId,
+    createThread, selectThread, deleteThread,
+  } = useApp();
   const [text, setText] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -25,6 +28,41 @@ export function ChatView() {
         <h2>Consultas & Oráculo</h2>
         <span className="caption">Consultas de tu cuenta y Wiki</span>
       </header>
+      <div className="thread-bar">
+        <select
+          aria-label="Seleccionar conversación"
+          value={activeThreadId ?? ""}
+          disabled={busy || !threads.length}
+          onChange={(e) => void selectThread(Number(e.target.value))}
+        >
+          {activeThreadId === null && (
+            <option value="" disabled>Sin conversación activa</option>
+          )}
+          {threads.map(({ id, title }) => (
+            <option key={id} value={id}>{title}</option>
+          ))}
+        </select>
+        <Button
+          variant="outline"
+          aria-label="Nueva conversación"
+          disabled={busy}
+          onClick={() => void createThread()}
+        >
+          <Plus aria-hidden="true" />
+          Nueva
+        </Button>
+        <Button
+          variant="outline"
+          aria-label="Eliminar conversación actual"
+          disabled={busy || activeThreadId === null}
+          onClick={() => {
+            if (activeThreadId !== null) void deleteThread(activeThreadId);
+          }}
+        >
+          <Trash2 aria-hidden="true" />
+          Eliminar
+        </Button>
+      </div>
       <div
         id="conversation"
         className="conversation"

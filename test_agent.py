@@ -17,6 +17,36 @@ from tools import TOOLS, ToolRouter
 
 
 class AgentTests(unittest.TestCase):
+    def test_usage_aggregates_rounds_and_callback_failure_is_nonfatal(self):
+        call = {'type': 'function_call', 'call_id': 'one', 'name': 'query_player_stats'}
+        final = {'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done'}]}
+        outputs = iter(([call], [final]))
+
+        def response_round(model, items, usage_out=None):
+            usage_out.append({'input_tokens': 12, 'output_tokens': 3, 'total_tokens': 15})
+            return next(outputs)
+
+        callback = Mock(side_effect=RuntimeError)
+        with patch.object(inference, 'response_round', response_round):
+            self.assertEqual(inference.answer('Question', 'model', [], Mock(execute=Mock(return_value={})),
+                                              on_usage=callback), 'Done')
+        metrics = callback.call_args.args[0]
+        self.assertGreaterEqual(metrics.pop('duration_ms'), 0)
+        self.assertEqual(metrics, {'input_tokens': 24, 'output_tokens': 6, 'total_tokens': 30,
+                                   'rounds': 2, 'tools_count': 1})
+
+    def test_usage_filters_invalid_counts_and_preserves_two_argument_round(self):
+        self.assertEqual(inference._usage({'usage': {
+            'input_tokens': True, 'output_tokens': -1, 'total_tokens': 0,
+            'input_tokens_details': {'cached_tokens': 1},
+            'output_tokens_details': {'reasoning_tokens': 2},
+        }}), {'total_tokens': 0, 'cached_tokens': 1, 'reasoning_tokens': 2})
+        final = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done'}]}]
+        usage = Mock()
+        with patch.object(inference, 'response_round', lambda model, items: final):
+            self.assertEqual(inference.answer('Question', 'model', [], Mock(), on_usage=usage), 'Done')
+        self.assertIsNone(usage.call_args.args[0]['total_tokens'])
+
     def test_safe_tool_names_callback_and_duplicate_notifications(self):
         final = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done'}]}]
         for name, result, expected_name, ok in [

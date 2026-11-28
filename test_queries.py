@@ -292,6 +292,35 @@ class RealSchemaTests(unittest.TestCase):
 
 
 class MemoryTokenTests(unittest.TestCase):
+    def test_edit_reindexes_fts_and_rejects_duplicates(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(memory_db, 'DB_PATH', Path(folder) / 'test.db'):
+            first = memory_db.save_memory('First', 'Dragons')['id']
+            second = memory_db.save_memory('Second', 'Trees')['id']
+            self.assertEqual(memory_db.update_memory(first, 'Second', 'Trees'),
+                             {'updated': False, 'duplicate': True, 'id': first})
+            self.assertTrue(memory_db.update_memory(first, 'First', 'Herbs')['updated'])
+            self.assertEqual(memory_db.search_memory('Dragons'), [])
+            self.assertEqual(memory_db.search_memory('Herbs')[0]['id'], first)
+            memory_db.delete_memory(second)
+            self.assertFalse(memory_db.update_memory(second, 'Note', 'Text')['updated'])
+            with self.assertRaises(ValueError):
+                memory_db.update_memory(True, 'Note', 'Text')
+
+    def test_thread_retention_metadata_and_cascade(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(memory_db, 'DB_PATH', Path(folder) / 'test.db'):
+            thread = memory_db.create_thread()['id']
+            for index in range(31):
+                saved = memory_db.append_chat_exchange(thread, f'Question   {index}', 'Answer',
+                                                       metrics={'total_tokens': index})
+            self.assertEqual(saved['thread']['title'], 'Question 0')
+            self.assertEqual(saved['thread']['message_count'], 60)
+            messages = memory_db.load_thread_messages(thread)
+            self.assertEqual(messages[0]['content'], 'Question   1')
+            self.assertEqual(messages[-1]['metrics'], {'total_tokens': 30})
+            self.assertEqual(memory_db.load_thread_messages(thread, 1), messages[-1:])
+            self.assertTrue(memory_db.delete_thread(thread)['deleted'])
+            self.assertEqual(memory_db.load_thread_messages(thread), [])
+
     def test_list_delete_order_limits_validation_and_missing_ids(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(memory_db, 'DB_PATH', Path(folder) / 'memory.db'):
             self.assertEqual(memory_db.list_memories(), [])
