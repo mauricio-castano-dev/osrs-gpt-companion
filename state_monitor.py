@@ -10,6 +10,35 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 
+SNAPSHOT_KEYS = {'player', 'skills', 'bank', 'quests', 'timers', 'lastUpdated'}
+MAX_SNAPSHOT_BYTES = 1_048_576
+
+
+def is_character_snapshot_file(path):
+    try:
+        path = Path(path)
+        if path.suffix.lower() != '.json' or not path.is_file():
+            return False, None
+        if path.stat().st_size > MAX_SNAPSHOT_BYTES:
+            return False, None
+        with path.open('rb') as file:
+            raw = file.read(MAX_SNAPSHOT_BYTES + 1)
+        if len(raw) > MAX_SNAPSHOT_BYTES:
+            return False, None
+        data = json.loads(raw.decode('utf-8-sig'))
+        if not isinstance(data, dict) or not SNAPSHOT_KEYS.intersection(data):
+            return False, None
+        json.dumps(data, allow_nan=False)
+        player = data.get('player')
+        username = player.get('username') if isinstance(player, dict) else None
+        if isinstance(username, str) and username.strip():
+            username.encode('utf-8')
+            return True, username.strip()
+        return True, None
+    except (OSError, ValueError, TypeError, RecursionError):
+        return False, None
+
+
 def default_state_path():
     exported = Path.home() / '.runelite' / 'osrs-companion' / 'kpn_hooligan.json'
     local = Path(__file__).resolve().parent / 'kpn_hooligan.json'
@@ -46,6 +75,7 @@ class StateMonitor(FileSystemEventHandler):
     def __init__(self, path):
         self.path = Path(path).expanduser().resolve()
         self._lock = threading.RLock()
+        self._switch_lock = threading.Lock()
         self._reload = threading.Event()
         self._stop = threading.Event()
         self._state = None
@@ -59,29 +89,81 @@ class StateMonitor(FileSystemEventHandler):
         if event.is_directory or event.event_type not in ('modified', 'created', 'moved', 'deleted'):
             return
         paths = (event.src_path, getattr(event, 'dest_path', ''))
-        if any(p and os.path.normcase(os.path.abspath(p)) == os.path.normcase(str(self.path)) for p in paths):
-            with self._lock:
+        with self._lock:
+            active_path = os.path.normcase(str(self.path))
+            if any(p and os.path.normcase(os.path.abspath(p)) == active_path for p in paths):
                 self._pending = True
-            self._reload.set()
+                self._reload.set()
+
+    def switch_path(self, new_path):
+        try:
+            target = Path(new_path).expanduser().resolve()
+        except (OSError, ValueError, RuntimeError, TypeError):
+            raise ValueError('Archivo de personaje inválido.') from None
+        if not is_character_snapshot_file(target)[0]:
+            raise ValueError('Archivo de personaje inválido.')
+
+        return self._switch_to(target, require_snapshot=True)
+
+    def restore_unavailable_path(self, path):
+        # A failed settings write can leave us restoring a missing old export.
+        return self._switch_to(Path(path), require_snapshot=False)
+
+    def _switch_to(self, target, *, require_snapshot):
+        with self._switch_lock:
+            with self._lock:
+                previous = self.path, self._state, self._loaded_at, self._error, self._pending
+                old_path = self.path
+                self.path = target
+                if require_snapshot:
+                    if not self._load() or not SNAPSHOT_KEYS.intersection(self._state):
+                        self.path, self._state, self._loaded_at, self._error, self._pending = previous
+                        raise ValueError('No se pudo cargar el archivo de personaje.')
+                else:
+                    self._state = self._loaded_at = None
+                    self._error = 'No se pudo cargar el archivo de personaje.'
+                    self._pending = False
+
+            # Watchdog dispatch holds its own lock while calling on_any_event.
+            # Change subscriptions outside the state lock to avoid lock inversion.
+            if self._observer.is_alive() and old_path.parent != target.parent:
+                try:
+                    self._observer.unschedule_all()
+                    self._observer.schedule(self, str(target.parent), recursive=False)
+                except (OSError, RuntimeError):
+                    with self._lock:
+                        self.path, self._state, self._loaded_at, self._error, self._pending = previous
+                    try:
+                        self._observer.schedule(self, str(old_path.parent), recursive=False)
+                    except (OSError, RuntimeError):
+                        pass
+                    raise ValueError('No se pudo cargar el archivo de personaje.') from None
+                # Catch updates between the first read and installation of the new watch.
+                self._reload.set()
+            return str(target)
 
     def _load(self):
+        with self._lock:
+            return self._load_locked()
+
+    def _load_locked(self):
         try:
             with self.path.open('rb') as file:
                 before = os.fstat(file.fileno())
-                raw = file.read(1_048_577)
+                raw = file.read(MAX_SNAPSHOT_BYTES + 1)
                 after = os.fstat(file.fileno())
             current = self.path.stat()
             if (before.st_mtime_ns, before.st_size, before.st_ino) != (after.st_mtime_ns, after.st_size, after.st_ino) or (
                 after.st_mtime_ns, after.st_size, after.st_ino
             ) != (current.st_mtime_ns, current.st_size, current.st_ino):
                 raise ValueError('El archivo cambio durante la lectura.')
-            if len(raw) > 1_048_576:
+            if len(raw) > MAX_SNAPSHOT_BYTES:
                 raise ValueError('El archivo supera 1 MiB.')
             state = json.loads(raw.decode('utf-8-sig'))
             if not isinstance(state, dict):
                 raise ValueError('La raiz JSON debe ser un objeto.')
             json.dumps(state, allow_nan=False)
-        except (OSError, ValueError, UnicodeError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             with self._lock:
                 self._error = f'No se pudo cargar el estado ({type(exc).__name__}).'
                 self._pending = self._reload.is_set()

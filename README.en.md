@@ -299,6 +299,8 @@ external CORS. Do not expose this desktop interface through port forwarding.
 | `POST /api/conversations` | Create a new persistent conversation thread, with CSRF. |
 | `POST /api/conversations/select` | Switch the active thread (`{ "id": 1 }`) and reload its RAM context. |
 | `POST` / `DELETE /api/conversations/delete` | Delete a thread and cascade-delete its messages (`{ "id": 1 }`), with CSRF. |
+| `GET /api/state-files` | List the active snapshot, recent paths, and valid sibling files; no inference. |
+| `POST /api/state-files/select` | Switch to `{ "path": "..." }`, validate the snapshot JSON, and save `recent_state_files` in `.auth/settings.json`, with CSRF and `409` lock. |
 | `POST /api/language` | Save `{ "language": "es" \| "en" \| "pt-BR" }` to `.auth/settings.json`, with CSRF and `409` lock. |
 | `POST /api/chat/stream` | Send `{ "message": "..." }` over SSE (`delta`, `tool`, `done`, `error`); frontend falls back to `POST /api/chat` on `404`/`405`. |
 | `POST /api/chat` | Send `{ "message": "..." }`; receive the reply, used tools, `metrics`, `thread`, and report age. |
@@ -444,6 +446,12 @@ when available; missing values appear as «—». They are not guaranteed offers
 Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wiki
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
+
+### Live Farming & Birdhouses alerts and multi-character switcher (0.11.0)
+
+**Farming & Birdhouses** shows a green ready badge (`.ready-pill`) when crops or birdhouses are ready and adds an opt-in `#run-alerts-toggle` button persisted in `localStorage` under `runescribe.run_alerts` (off by default). When enabled, each newly ready entry triggers once per file a synthesized Web Audio API chime (`frontend/src/lib/alerts.ts`, zero external assets and CSP unchanged), a dismissible `.run-alert-banner`, and an optional browser `Notification` when permission is already granted—all locally with zero model calls.
+
+The top menu (`TopAppBar.tsx`) lets you switch character snapshots at runtime without restarting via `GET /api/state-files` (combining the active file, up to 10 `recent_state_files` from `.auth/settings.json`, and up to 20 validated sibling `.json` files in the active folder, excluding config JSONs) and `POST /api/state-files/select` (CSRF-protected and `409`-locked during chat). `is_character_snapshot_file` and `StateMonitor.switch_path` validate the JSON (regular `.json` file up to 1 MiB, `utf-8-sig`, Character Snapshot keys, and `allow_nan=False`), retarget `watchdog` when switching folders, and roll back to the previous file on load or persistence errors, immediately refreshing `GET /api/status` in the HUD.
 
 ### Refined 24×24 sprites, live SSE streaming, and i18n (0.10.0)
 
@@ -613,7 +621,7 @@ osrs-gpt-companion/
 | --- | --- |
 | `.auth/host.json` | Persistent installation identifier. |
 | `.auth/profile.dpapi` | Credentials encrypted for the current Windows user. |
-| `.auth/settings.json` | Last valid state path, model, and language (`es`, `en`, `pt-BR`); written atomically. |
+| `.auth/settings.json` | Last valid state path, `recent_state_files` (up to 10 `.json` paths), model, and language (`es`, `en`, `pt-BR`); written atomically. |
 | `memories.sqlite3` | Persistent goals, preferences, and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
 | Item catalog cache | OSRS Wiki mapping in RAM, expiring after six hours. |
 | `<character_name>.json` | Character Snapshot data in the folder you selected. |
@@ -646,9 +654,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 19 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 21 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 106 tests; its bundle check requires running
+is available. The Python suite has 109 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope

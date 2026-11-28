@@ -305,6 +305,8 @@ No expongas esta interfaz de escritorio mediante reenvío de puertos.
 | `POST /api/conversations` | Crea una nueva conversación persistente, con CSRF. |
 | `POST /api/conversations/select` | Cambia el hilo activo (`{ "id": 1 }`) y recarga su historial en RAM. |
 | `POST` / `DELETE /api/conversations/delete` | Elimina un hilo y sus mensajes en cascada (`{ "id": 1 }`), con CSRF. |
+| `GET /api/state-files` | Lista el snapshot activo, rutas recientes y archivos vecinos válidos; sin inferencia. |
+| `POST /api/state-files/select` | Cambia al snapshot `{ "path": "..." }`, valida el JSON y guarda `recent_state_files` en `.auth/settings.json`, con CSRF y bloqueo `409`. |
 | `POST /api/language` | Guarda `{ "language": "es" \| "en" \| "pt-BR" }` en `.auth/settings.json`, con CSRF y bloqueo `409`. |
 | `POST /api/chat/stream` | Envía `{ "message": "..." }` por SSE (`delta`, `tool`, `done`, `error`); el frontend usa `POST /api/chat` como respaldo ante `404`/`405`. |
 | `POST /api/chat` | Consulta `{ "message": "..." }`; devuelve respuesta, herramientas, `metrics`, `thread` y tiempo del reporte. |
@@ -457,6 +459,12 @@ ausente aparece como «—». No son ofertas garantizadas. La Wiki muestra extra
 y enlaces HTTPS al dominio exacto de OSRS Wiki. Las consultas requieren conexión;
 un error externo devuelve 502 sin revelar detalles internos. El navegador solo
 consulta al servidor loopback y mantiene `connect-src 'self'`.
+
+### Alertas en vivo de Farming/Birdhouses y selector multi-personaje (0.11.0)
+
+**Farming & Birdhouses** muestra una insignia verde (`.ready-pill`) cuando hay cultivos o birdhouses listos y añade el botón opcional `#run-alerts-toggle`, cuya preferencia se guarda en `localStorage` bajo `runescribe.run_alerts` (desactivado por defecto). Al activarse, cada nuevo elemento listo dispara una única vez por archivo un aviso sonoro sintetizado con la Web Audio API (`frontend/src/lib/alerts.ts`, sin recursos externos ni cambios en la CSP), un banner descartable `.run-alert-banner` y, si el navegador ya concedió permiso, una notificación mediante `Notification`. Todo ocurre localmente sin llamadas al modelo.
+
+El menú superior (`TopAppBar.tsx`) permite cambiar de personaje en caliente sin reiniciar la aplicación mediante `GET /api/state-files` (que combina el snapshot activo, hasta 10 rutas en `recent_state_files` de `.auth/settings.json` y hasta 20 vecinos `.json` validados en la carpeta activa, omitiendo archivos de configuración) y `POST /api/state-files/select` (protegido por CSRF y bloqueo `409` durante el chat). `is_character_snapshot_file` y `StateMonitor.switch_path` validan el JSON (`.json` regular de hasta 1 MiB, `utf-8-sig`, claves de Character Snapshot y `allow_nan=False`), reorientan `watchdog` si cambia la carpeta y revierten al archivo anterior ante fallos de carga o persistencia, refrescando de inmediato `GET /api/status` en el HUD.
 
 ### Sprites 24×24, streaming SSE en vivo e internacionalización (0.10.0)
 
@@ -629,7 +637,7 @@ osrs-gpt-companion/
 | --- | --- |
 | `.auth/host.json` | Identificador persistente de la instalación. |
 | `.auth/profile.dpapi` | Credenciales cifradas para el usuario actual de Windows. |
-| `.auth/settings.json` | Último archivo de estado válido, modelo e idioma (`es`, `en`, `pt-BR`); escritura atómica. |
+| `.auth/settings.json` | Último archivo de estado válido, `recent_state_files` (hasta 10 rutas `.json`), modelo e idioma (`es`, `en`, `pt-BR`); escritura atómica. |
 | `memories.sqlite3` | Metas, preferencias y conversaciones de la interfaz web (hasta 60 mensajes por hilo); **sin cifrado**. |
 | Caché del catálogo | Mapping de objetos de OSRS Wiki en RAM; caduca a las seis horas. |
 | `<nombre_del_personaje>.json` | Datos exportados por Character Snapshot en la carpeta que seleccionaste. |
@@ -663,9 +671,9 @@ eventos SSE válidos. Rechaza eventos malformados y respuestas sin confirmación
 de finalización; las llamadas de herramientas incompletas no se ejecutan.
 
 Node es necesario para compilar el frontend desde fuentes. `npm test` en
-`frontend/` ejecuta 19 pruebas React con Vitest y DOM simulado. Se conservan
+`frontend/` ejecuta 21 pruebas React con Vitest y DOM simulado. Se conservan
 las 34 pruebas DOM anteriores en `tests/ui.test.cjs`, invocadas también por la
-suite Python cuando Node está disponible. La suite Python tiene 106 pruebas;
+suite Python cuando Node está disponible. La suite Python tiene 109 pruebas;
 la verificación del bundle requiere ejecutar primero `npm run build`.
 
 ## 📌 Alcance actual

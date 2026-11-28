@@ -1,4 +1,5 @@
 import { LANGUAGES, t, type Language } from "@/lib/i18n";
+import { useRef, useState } from "react";
 import {
   Menu,
   Backpack,
@@ -37,12 +38,22 @@ export function TopAppBar({
     connected,
     busy,
     models,
+    stateFiles,
+    stateFileError,
+    switchStateFile,
     ask,
     changeModel,
     windowPending,
     toggleAlwaysOnTop,
     toggleWindowMode,
   } = useApp();
+  const [showPath, setShowPath] = useState(false);
+  const [path, setPath] = useState("");
+  const pathInput = useRef<HTMLInputElement>(null);
+  function closePath() {
+    setShowPath(false);
+    setPath("");
+  }
   const native = Boolean(status?.window?.native);
   const pinned = Boolean(status?.window?.always_on_top);
   useClock();
@@ -115,7 +126,12 @@ export function TopAppBar({
               <Menu size={20} />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+            if (pathInput.current) {
+              event.preventDefault();
+              pathInput.current.focus();
+            }
+          }}>
             <DropdownMenuLabel>{t(language, "window")}</DropdownMenuLabel>
             <DropdownMenuItem
               disabled={!native || windowPending}
@@ -150,9 +166,53 @@ export function TopAppBar({
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t(language, "connectedFile")}</DropdownMenuLabel>
             <p className="file-path">{status?.state_file || t(language, "noFile")}</p>
+            {stateFiles.map((item) => (
+              <DropdownMenuItem
+                key={item.path}
+                className="state-file-item"
+                disabled={busy || item.active}
+                onSelect={() => {
+                  closePath();
+                  void switchStateFile(item.path);
+                }}
+              >
+                {item.name} ({item.filename})
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => {
+                if (showPath) closePath();
+                else setShowPath(true);
+              }}
+            >
+              {t(language, "changeJsonFile")}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {showPath && (
+        <form className="state-file-bar" onSubmit={async (event) => {
+          event.preventDefault();
+          if (path.trim() && await switchStateFile(path)) closePath();
+        }}>
+          <input
+            ref={pathInput}
+            aria-label={t(language, "characterJsonPath")}
+            value={path}
+            maxLength={4096}
+            disabled={busy}
+            onChange={(event) => setPath(event.target.value)}
+          />
+          <Button type="submit" size="sm" disabled={busy || !path.trim()}>
+            {t(language, "connectStateFile")}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={closePath}>
+            {t(language, "cancel")}
+          </Button>
+        </form>
+      )}
+      {stateFileError && <p className="error" role="alert">{stateFileError}</p>}
       <CharacterHero />
       <div className="model-controls">
         <span id="model-label">

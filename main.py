@@ -37,6 +37,42 @@ def print_freshness(monitor):
 SUPPORTED_LANGUAGES = ('es', 'en', 'pt-BR')
 
 
+def _recent_snapshot_path(value):
+    if not isinstance(value, str) or not value or len(value) > 4096 or chr(0) in value:
+        return None
+    try:
+        path = Path(value).expanduser().resolve()
+        if path.suffix.lower() == '.json' and path.is_file() and len(str(path)) <= 4096:
+            return str(path)
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
+def _recent_snapshots(values, *, strict=False):
+    if not isinstance(values, list):
+        if strict:
+            raise ValueError('Archivos recientes inválidos.')
+        return []
+    paths = []
+    seen = set()
+    for value in values:
+        if len(paths) == 10 and not strict:
+            break
+        path = _recent_snapshot_path(value)
+        if path is None:
+            if strict:
+                raise ValueError('Archivo reciente inválido.')
+            continue
+        key = os.path.normcase(path)
+        if key not in seen:
+            paths.append(path)
+            seen.add(key)
+    if strict and len(paths) > 10:
+        raise ValueError('Se admiten hasta diez archivos recientes.')
+    return paths
+
+
 def load_settings():
     """Ignora configuracion rota o campos desconocidos, sin alterar credenciales."""
     try:
@@ -58,12 +94,15 @@ def load_settings():
             path = Path(state_file).expanduser()
             if path.is_file():
                 settings['state_file'] = str(path.resolve())
+        recent = _recent_snapshots(data.get('recent_state_files'))
+        if recent:
+            settings['recent_state_files'] = recent
         return settings
     except (OSError, ValueError, UnicodeError):
         return {}
 
 
-def save_settings(*, state_file=None, model=None, language=None):
+def save_settings(*, state_file=None, model=None, language=None, recent_state_files=None):
     """El llamador valida el JSON con el monitor y el modelo contra el catalogo."""
     settings = load_settings()
     if state_file is not None:
@@ -79,6 +118,8 @@ def save_settings(*, state_file=None, model=None, language=None):
         if language not in SUPPORTED_LANGUAGES:
             raise ValueError('Idioma invalido.')
         settings['language'] = language
+    if recent_state_files is not None:
+        settings['recent_state_files'] = _recent_snapshots(recent_state_files, strict=True)
     atomic_write(AUTH_DIR / 'settings.json', json.dumps(settings, ensure_ascii=False).encode('utf-8'))
 
 

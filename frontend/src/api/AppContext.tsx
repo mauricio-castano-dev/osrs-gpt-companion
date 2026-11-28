@@ -13,6 +13,8 @@ import type {
   ChatReply,
   Message,
   Model,
+  StateFileCandidate,
+  StateFilesResponse,
   Status,
   Thread,
   WindowState,
@@ -31,6 +33,9 @@ interface State {
   error: string;
   setError: (s: string) => void;
   models: Model[];
+  stateFiles: StateFileCandidate[];
+  stateFileError: string;
+  switchStateFile: (path: string) => Promise<boolean>;
   messages: Message[];
   threads: Thread[];
   activeThreadId: number | null;
@@ -51,6 +56,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [pending, setPending] = useState(false),
     [error, setError] = useState(""),
     [models, setModels] = useState<Model[]>([]),
+    [stateFiles, setStateFiles] = useState<StateFileCandidate[]>([]),
+    [stateFileError, setStateFileError] = useState(""),
     [messages, setMessages] = useState<Message[]>([]),
     [threads, setThreads] = useState<Thread[]>([]),
     [activeThreadId, setActiveThreadId] = useState<number | null>(null),
@@ -62,6 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     windowRequest = useRef(false),
     windowRevision = useRef(0),
     languageRevision = useRef(0),
+    stateFileRevision = useRef(0),
     streamedTools = useRef<Status["active_tools"]>(undefined);
   const language = LANGUAGES.find((value) => value === status?.language) ?? "es";
   useEffect(() => {
@@ -74,19 +82,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       let fast = pendingRef.current;
       const revision = windowRevision.current;
       const localeRevision = languageRevision.current;
+      const fileRevision = stateFileRevision.current;
       try {
         const value = await api<Status>("/api/status", undefined, abort.signal);
-        if (abort.signal.aborted) return;
-        setStatus((previous) => ({
-          ...value,
-          window: revision === windowRevision.current ? value.window : previous?.window || value.window,
-          language: localeRevision === languageRevision.current ? value.language : previous?.language,
-          active_tools: streamedTools.current ?? value.active_tools,
-        }));
-        setConnected(true);
-        fast ||= !!value.busy;
+        if (!abort.signal.aborted && fileRevision === stateFileRevision.current) {
+          setStatus((previous) => ({
+            ...value,
+            window: revision === windowRevision.current ? value.window : previous?.window || value.window,
+            language: localeRevision === languageRevision.current ? value.language : previous?.language,
+            active_tools: streamedTools.current ?? value.active_tools,
+          }));
+          setConnected(true);
+          fast ||= !!value.busy;
+        }
       } catch {
-        if (!abort.signal.aborted) setConnected(false);
+        if (!abort.signal.aborted && fileRevision === stateFileRevision.current)
+          setConnected(false);
       }
       if (!abort.signal.aborted) timer = setTimeout(poll, fast ? 600 : 3000);
     }
@@ -96,6 +107,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
   }, [pending]);
+  useEffect(() => {
+    const abort = new AbortController();
+    const revision = stateFileRevision.current;
+    api<Partial<StateFilesResponse>>("/api/state-files", undefined, abort.signal)
+      .then(({ candidates }) => {
+        if (!abort.signal.aborted && revision === stateFileRevision.current)
+          setStateFiles(candidates ?? []);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, []);
   useEffect(() => {
     const abort = new AbortController();
     api<{ models: Model[] }>("/api/models", undefined, abort.signal)
@@ -120,6 +142,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => abort.abort();
   }, []);
   const busy = hydrating || pending || !!status?.busy;
+  async function switchStateFile(path: string) {
+    if (busy || pendingRef.current) return false;
+    pendingRef.current = true;
+    setPending(true);
+    setStateFileError("");
+    try {
+      const files = await api<StateFilesResponse>("/api/state-files/select", { path });
+      stateFileRevision.current++;
+      setStateFiles(files.candidates);
+      const revision = windowRevision.current;
+      const value = await api<Status>("/api/status");
+      setStatus((previous) => ({
+        ...value,
+        window: revision === windowRevision.current ? value.window : previous?.window || value.window,
+      }));
+      setConnected(true);
+      return true;
+    } catch (err) {
+      setStateFileError(errorText(err));
+      return false;
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  }
   function applyConversations(data: Conversations) {
     setThreads(data.threads ?? []);
     setActiveThreadId(data.active_id ?? null);
@@ -297,6 +344,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         error,
         setError,
         models,
+        stateFiles,
+        stateFileError,
+        switchStateFile,
         messages,
         threads,
         activeThreadId,

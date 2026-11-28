@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.11.0 — 2026-11-28
+
+- Selector multi-personaje en caliente: `is_character_snapshot_file` (validación de JSON regular `.json` de hasta 1 MiB, `utf-8-sig`, claves de Character Snapshot y `allow_nan=False`) y `StateMonitor.switch_path` / `restore_unavailable_path` thread-safe con reversión automática y cambio de carpeta vigilada por `watchdog` en `state_monitor.py`.
+- Descubrimiento y cambio por API local: `GET /api/state-files` (archivo activo, hasta 10 rutas en `recent_state_files` de `.auth/settings.json` y hasta 20 vecinos `.json` validados, excluyendo archivos de configuración) y `POST /api/state-files/select` (protecciones loopback/Host/Origin/Sec-Fetch-Site/CSRF, bloqueo `409` durante el chat, `400` ante archivos no válidos y reversión con `500` sanitizado si falla la persistencia), más menú de personajes y barra inline `Cambiar archivo JSON…` en `TopAppBar.tsx`.
+- Alertas locales opcionales de **Farming & Birdhouses** sin llamadas al modelo: insignia verde de listos, botón `#run-alerts-toggle` persistido en `localStorage` (`runescribe.run_alerts`, desactivado por defecto), aviso sonoro sintetizado mediante Web Audio API (`frontend/src/lib/alerts.ts`, sin assets externos y CSP intacta), banner descartable `.run-alert-banner` deduplicado por archivo y notificación opcional del navegador (`Notification` solo con permiso concedido).
+- Traducciones completas en `es`, `en` y `pt-BR` (`frontend/src/lib/i18n.ts`), versión `0.11.0` en `pyproject.toml` y documentación sincronizada en español, inglés y portugués de Brasil; validación: **109 pruebas Python**, **21 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.10.0 — 2026-11-28
 
 - Refinamiento de los 39 sprites SVG originales (`data:image/svg+xml`, `viewBox="0 0 24 24"` y contornos oscuros `#090d16` sobre 45 selectores `.icon-*` con alias) en `frontend/src/styles/sprites.css`, retirando `image-rendering: pixelated` en `globals.css`, con cero etiquetas `<img>` y CSP intacta.

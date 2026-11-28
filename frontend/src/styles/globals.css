@@ -362,6 +362,75 @@ textarea::placeholder {
 .activity.ready {
   border-left-color: var(--green);
 }
+.run-alerts-bar,
+.state-file-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+.state-file-bar input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.375rem;
+  background: var(--inset);
+}
+.state-file-bar:focus-within input:focus {
+  border-color: var(--cyan);
+}
+.state-file-item {
+  overflow-wrap: anywhere;
+}
+.ready-pill,
+.run-alert-banner {
+  border: 1px solid color-mix(in srgb, var(--green) 35%, var(--edge));
+  background: color-mix(in srgb, var(--green) 10%, var(--inset));
+}
+.ready-pill {
+  padding-inline: 0.55rem;
+  border-radius: 999px;
+  color: #86efac;
+  font-size: 0.75rem;
+}
+.run-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.run-alert-banner ul {
+  padding-inline-start: 1.2rem;
+  list-style: disc;
+}
+.run-alerts-bar button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: #86efac;
+}
+.ready-pill,
+.run-alerts-bar button,
+.run-alert-banner,
+.run-alert-banner button,
+.state-file-bar input,
+.state-file-bar button {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ready-pill,
+  .run-alerts-bar button,
+  .run-alert-banner,
+  .run-alert-banner button,
+  .state-file-bar input,
+  .state-file-bar button {
+    transition: none;
+  }
+}
 .activity.ready strong,
 .activity.ready .timer-badge {
   color: #86efac;

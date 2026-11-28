@@ -46,6 +46,7 @@ const status: Status = {
   busy: false,
 };
 beforeEach(() => {
+  localStorage.removeItem("runescribe.run_alerts");
   let nativeWindow: WindowState = {
     native: true,
     always_on_top: false,
@@ -63,6 +64,8 @@ beforeEach(() => {
     }
     if (path === "/api/models")
       return { models: [{ slug: "demo", display_name: "Demo" }] } as never;
+    if (path === "/api/state-files")
+      return { active: status.state_file, candidates: [] } as never;
     if (path === "/api/conversations") return {} as never;
     if (path.startsWith("/api/memories"))
       return (body ? { saved: true, id: 1 } : { memories: [] }) as never;
@@ -330,6 +333,91 @@ describe("RuneScribe modular frontend", () => {
     }
     for (const id of ["patch-count", "farming", "birdhouses"])
       expect(document.querySelectorAll(`#${id}`)).toHaveLength(1);
+  });
+
+  it("switches discovered characters and refreshes the HUD without calling chat", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    const first = { path: status.state_file, name: "Example Player", filename: status.state_file, active: true };
+    const second = { path: "SecondPlayer.json", name: "Second Player", filename: "SecondPlayer.json", active: false };
+    let active = first.path;
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      const files = () => ({
+        active,
+        candidates: [first, second].map((item) => ({ ...item, active: item.path === active })),
+      });
+      if (path === "/api/state-files") return files() as never;
+      if (path === "/api/state-files/select") {
+        active = (body as { path: string }).path;
+        return { ok: true, state_file: active, ...files() } as never;
+      }
+      if (path === "/api/status" && active === second.path)
+        return { ...status, state_file: active, stats: { ...status.stats, player: { username: second.name } } } as never;
+      return fallback(path, body, signal);
+    });
+    render(<App />);
+    await screen.findByText(first.name);
+    const openMenu = () => fireEvent.pointerDown(screen.getByRole("button", { name: "Abrir menú" }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    openMenu();
+    expect(await screen.findByRole("menuitem", { name: "Example Player (ExamplePlayer.json)" }))
+      .toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Second Player (SecondPlayer.json)" }));
+    await screen.findByText(second.name);
+    expect(document.getElementById("state-path")).toHaveTextContent(second.path);
+    const calls = vi.mocked(api).mock.calls;
+    expect(calls.some(([path]) => path === "/api/state-files")).toBe(true);
+    const selection = calls.findIndex(([path]) => path === "/api/state-files/select");
+    expect(selection).toBeGreaterThan(-1);
+    expect(calls[selection][1]).toEqual({ path: second.path });
+    expect(calls.slice(selection + 1).some(([path]) => path === "/api/status")).toBe(true);
+    expect(calls.some(([path]) => path.startsWith("/api/chat"))).toBe(false);
+
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Cambiar archivo JSON…" }));
+    const input = screen.getByRole("textbox", { name: "Ruta del archivo JSON del personaje" });
+    fireEvent.change(input, { target: { value: first.path } });
+    fireEvent.click(screen.getByRole("button", { name: "Conectar" }));
+    await screen.findByText(first.name);
+    expect(vi.mocked(api)).toHaveBeenCalledWith("/api/state-files/select", { path: first.path });
+    expect(input).not.toBeInTheDocument();
+  });
+
+  it("counts ready runs and dismisses their alert without notifying twice", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      if (path === "/api/status") return {
+        ...status,
+        stats: {
+          ...status.stats,
+          timers: {
+            farming: [{ crop: "Example herb", patch: "Example patch", state: "HARVESTABLE" }],
+            birdhouses: [{ house: "Example trap", state: "GROWING", readyAt: "2000-01-01T00:00:00Z" }],
+          },
+        },
+      } as never;
+      return fallback(path, body, signal);
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("Listos: 2")).toHaveClass("ready-pill");
+    const toggle = screen.getByRole("button", { name: "Alertas" });
+    expect(toggle).toHaveAttribute("id", "run-alerts-toggle");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(container.querySelector(".run-alert-banner")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem("runescribe.run_alerts")).toBe("true");
+    const banner = container.querySelector<HTMLElement>(".run-alert-banner")!;
+    expect(banner).toHaveAttribute("role", "status");
+    expect(within(banner).getByText("Example herb (Example patch)")).toBeInTheDocument();
+    expect(within(banner).getByText("Birdhouse · Example trap")).toBeInTheDocument();
+    fireEvent.click(within(banner).getByRole("button", { name: "Cerrar alerta" }));
+    expect(banner).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(container.querySelector(".run-alert-banner")).toBeNull();
+    expect(container.querySelectorAll("img")).toHaveLength(0);
   });
 
   it("pins and expands the native window using the local window endpoint without model calls", async () => {

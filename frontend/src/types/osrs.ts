@@ -1,5 +1,17 @@
 import type { Language } from "@/lib/i18n";
 
+export type StateFileCandidate = {
+  path: string;
+  name: string;
+  filename: string;
+  active: boolean;
+};
+
+export type StateFilesResponse = {
+  active: string;
+  candidates: StateFileCandidate[];
+};
+
 export interface Item {
   name?: string;
   itemId?: number;

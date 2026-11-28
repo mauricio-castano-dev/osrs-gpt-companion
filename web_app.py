@@ -2,6 +2,7 @@
 import ipaddress
 import inspect
 import json
+import os
 import time
 import secrets
 import socket
@@ -18,7 +19,7 @@ from auth import CompanionError
 from inference import answer, list_models
 import memory_db
 from memory_db import list_memories, delete_memory, save_memory, search_memory
-from state_monitor import format_relative_time
+from state_monitor import format_relative_time, is_character_snapshot_file
 from tools import ToolRouter
 from wiki_client import WikiError, check_ge_price, search_osrs_wiki
 
@@ -108,7 +109,8 @@ class AppState:
         # Importacion diferida: main carga web_app solo al iniciar la interfaz.
         from main import SUPPORTED_LANGUAGES, load_settings, save_settings
         self.supported_languages = SUPPORTED_LANGUAGES
-        settings = (load_settings if load_settings_fn is None else load_settings_fn)()
+        self.load_settings_fn = load_settings if load_settings_fn is None else load_settings_fn
+        settings = self.load_settings_fn()
         language = settings.get('language') if isinstance(settings, dict) else None
         self.language = language if language in self.supported_languages else 'es'
         if save_settings_fn is None:
@@ -169,6 +171,87 @@ class AppState:
             self.save_settings_fn(language=data['language'])
             self.language = data['language']
             return 200, {'ok': True, 'language': self.language}
+        finally:
+            self.lock.release()
+
+    def _recent_state_files(self):
+        settings = self.load_settings_fn()
+        recent = settings.get('recent_state_files') if isinstance(settings, dict) else None
+        return recent[:10] if isinstance(recent, list) else []
+
+    def list_state_files(self):
+        active = Path(self.monitor.path)
+        excluded = {'package.json', 'tsconfig.json', 'components.json', 'settings.json', 'host.json'}
+        siblings = []
+        try:
+            for path in active.parent.iterdir():
+                if path.suffix.lower() != '.json' or path.name.lower() in excluded:
+                    continue
+                try:
+                    if path.is_file():
+                        siblings.append((path.stat().st_mtime_ns, path))
+                except OSError:
+                    continue
+        except OSError:
+            pass
+        siblings.sort(key=lambda item: (-item[0], item[1].name.lower()))
+        paths = [active, *self._recent_state_files(), *(path for _, path in siblings[:20])]
+        candidates = []
+        seen = set()
+        for value in paths:
+            try:
+                path = Path(value).expanduser().resolve()
+            except (OSError, ValueError, TypeError, RuntimeError):
+                continue
+            key = os.path.normcase(str(path))
+            if key in seen:
+                continue
+            seen.add(key)
+            valid, username = is_character_snapshot_file(path)
+            if valid:
+                candidates.append({'path': str(path), 'name': username or path.stem,
+                                   'filename': path.name, 'active': path == active})
+        return {'active': str(active), 'candidates': candidates}
+
+    def select_state_file(self, data):
+        path = data.get('path')
+        if (set(data) != {'path'} or not isinstance(path, str) or not path.strip()
+                or len(path) > 4096 or chr(0) in path):
+            raise ValueError('Ruta de personaje inválida.')
+        if not self.lock.acquire(blocking=False):
+            return 409, {'error': CHAT_BUSY}
+        try:
+            old_path = self.monitor.path
+            try:
+                selected = self.monitor.switch_path(path)
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            try:
+                options = {'state_file': selected}
+                if 'recent_state_files' in inspect.signature(self.save_settings_fn).parameters:
+                    recent = [selected, str(old_path), *self._recent_state_files()]
+                    paths = {}
+                    for value in recent:
+                        try:
+                            candidate = Path(value).expanduser().resolve()
+                            if (candidate.suffix.lower() == '.json' and candidate.is_file()
+                                    and len(str(candidate)) <= 4096):
+                                paths.setdefault(os.path.normcase(str(candidate)), str(candidate))
+                        except (OSError, ValueError, RuntimeError, TypeError):
+                            continue
+                    options['recent_state_files'] = list(paths.values())[:10]
+                self.save_settings_fn(**options)
+            except (OSError, ValueError) as exc:
+                try:
+                    self.monitor.switch_path(old_path)
+                except ValueError:
+                    try:
+                        self.monitor.restore_unavailable_path(old_path)
+                    except ValueError:
+                        # The previous directory may itself have disappeared.
+                        pass
+                raise OSError('No se pudo guardar el archivo de personaje.') from exc
+            return 200, {'ok': True, 'state_file': selected, **self.list_state_files()}
         finally:
             self.lock.release()
 
@@ -431,6 +514,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/status':
                 self.json(200, self.server.app.status())
+            elif path == '/api/state-files':
+                self.json(200, self.server.app.list_state_files())
             elif path == '/api/window':
                 self.json(200, {'window': self.server.app.window.state()})
             elif path == '/api/progress':
@@ -519,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         persistence_paths = {'/api/memories/update', '/api/conversations',
                              '/api/conversations/select', '/api/conversations/delete'}
-        post_paths = persistence_paths | {'/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
+        post_paths = persistence_paths | {'/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
                                           '/api/model', '/api/window'}
         delete_paths = {'/api/memories/delete', '/api/conversations/delete'}
         if path not in (delete_paths if self.command == 'DELETE' else post_paths):
@@ -541,6 +626,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/window':
                 status, result = self.server.app.window.update(data)
                 self.json(status, result)
+            elif path == '/api/state-files/select':
+                self.json(*self.server.app.select_state_file(data))
             elif path == '/api/language':
                 self.json(*self.server.app.change_language(data))
             elif path == '/api/model':

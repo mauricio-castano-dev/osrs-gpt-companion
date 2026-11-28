@@ -12,11 +12,44 @@ import inference
 import main
 import memory_db
 from auth import CompanionError
-from state_monitor import StateMonitor
+from state_monitor import StateMonitor, is_character_snapshot_file
 from tools import TOOLS, ToolRouter
 
 
 class AgentTests(unittest.TestCase):
+    def test_snapshot_switch_rejects_invalid_and_retargets_watch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            first = root / 'First.json'
+            first.write_text('{"player":{"username":"Example One"}}', encoding='utf-8')
+            sibling = root / 'other'
+            sibling.mkdir()
+            second = sibling / 'Second.JSON'
+            second.write_text('{"player":{"username":"Example Two"}}', encoding='utf-8-sig')
+            invalid = root / 'invalid.json'
+            invalid.write_text('{"skills":{"test":NaN}}', encoding='utf-8')
+            self.assertEqual(is_character_snapshot_file(invalid), (False, None))
+            self.assertEqual(is_character_snapshot_file(second), (True, 'Example Two'))
+            with StateMonitor(first) as monitor:
+                before = monitor.snapshot()
+                with self.assertRaises(ValueError):
+                    monitor.switch_path(invalid)
+                self.assertEqual(monitor.snapshot(), before)
+                with patch.object(monitor, '_load', return_value=False):
+                    with self.assertRaises(ValueError):
+                        monitor.switch_path(second)
+                self.assertEqual(monitor.path, first.resolve())
+                self.assertEqual(monitor.snapshot(), before)
+                self.assertEqual(monitor.switch_path(second), str(second.resolve()))
+                second.write_text('{"player":{"username":"Example Updated"}}', encoding='utf-8')
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    if (monitor.snapshot()['data'] or {}).get('player', {}).get('username') == 'Example Updated':
+                        break
+                    time.sleep(0.03)
+                self.assertEqual(monitor.snapshot()['data']['player']['username'], 'Example Updated')
+
+
     def test_sse_deltas_preserve_completed_output_and_language(self):
         output = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Hello'}]}]
         events = [

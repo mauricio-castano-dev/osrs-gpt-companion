@@ -64,6 +64,19 @@ class RelativeTimeTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    def test_recent_snapshots_merge_and_deduplicate(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(main, 'AUTH_DIR', Path(folder)):
+            snapshot = Path(folder) / 'Example.JSON'
+            snapshot.write_text('{}', encoding='utf-8')
+            main.save_settings(model='example', recent_state_files=[str(snapshot), str(snapshot)])
+            main.save_settings(language='en')
+            self.assertEqual(main.load_settings(), {'model': 'example', 'language': 'en',
+                                                    'recent_state_files': [str(snapshot.resolve())]})
+            with self.assertRaises(ValueError):
+                main.save_settings(recent_state_files=[str(snapshot.with_suffix('.txt'))])
+            snapshot.unlink()
+            self.assertEqual(main.load_settings(), {'model': 'example', 'language': 'en'})
+
     def test_language_setting_merges_and_rejects_invalid_values(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(main, 'AUTH_DIR', Path(folder)):
             main.save_settings(model='example', language='pt-BR')

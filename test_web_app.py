@@ -52,6 +52,49 @@ class WebTests(unittest.TestCase):
         return self.http.post(self.base + path, json=data,
                               headers={'X-CSRF-Token': self.server.app.csrf, **headers}, timeout=5)
 
+    def test_character_discovery_selection_and_persistence_failure(self):
+        app = self.server.app
+        root = Path(self.temp.name)
+        first = root / 'First.json'
+        second = root / 'Second.JSON'
+        ignored = root / 'settings.json'
+        unrelated = root / 'Unrelated.json'
+        for path, name in [(first, 'Example One'), (second, 'Example Two'), (ignored, 'Ignored')]:
+            path.write_text(json.dumps({'player': {'username': name}}), encoding='utf-8')
+        unrelated.write_text('{"example":true}', encoding='utf-8')
+        app.monitor.switch_path(first)
+        app.load_settings_fn = lambda: {'recent_state_files': [str(second)]}
+        saved = []
+
+        def save_settings(*, state_file, recent_state_files):
+            saved.append((state_file, recent_state_files))
+
+        app.save_settings_fn = save_settings
+        get_path = '/api/state-files'
+        select_path = get_path + '/select'
+        options = self.http.get(self.base + get_path, timeout=5).json()['candidates']
+        self.assertEqual([entry['name'] for entry in options], ['Example One', 'Example Two'])
+        data = {'path': str(second)}
+        self.assertEqual(self.post(select_path, data, **{'X-CSRF-Token': 'bad'}).status_code, 403)
+        with app.lock:
+            self.assertEqual(self.post(select_path, data).status_code, 409)
+        self.assertEqual(self.post(select_path, {'path': str(unrelated)}).status_code, 400)
+        result = self.post(select_path, data).json()
+        self.assertEqual(result['active'], str(second.resolve()))
+        self.assertEqual(saved, [(str(second.resolve()), [str(second.resolve()), str(first.resolve())])])
+        self.assertEqual(app.status()['stats']['player']['username'], 'Example Two')
+        app.save_settings_fn = Mock(side_effect=OSError('private path'))
+        failed = self.post(select_path, {'path': str(first)})
+        self.assertEqual(failed.status_code, 500)
+        self.assertNotIn('private path', failed.text)
+        self.assertEqual(app.monitor.path, second.resolve())
+        self.assertEqual(app.status()['stats']['player']['username'], 'Example Two')
+        second.unlink()
+        self.assertEqual(self.post(select_path, {'path': str(first)}).status_code, 500)
+        self.assertEqual(app.monitor.path, second.resolve())
+        self.assertFalse(app.monitor.snapshot()['ok'])
+        self.answer.assert_not_called()
+
     def test_stream_emits_delta_tool_and_persisted_done(self):
         app = self.server.app
 
