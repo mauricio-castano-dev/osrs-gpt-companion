@@ -12,12 +12,13 @@ import { RunsTracker } from "@/features/character/RunsTracker";
 import { DailiesCard } from "@/features/character/DailiesCard";
 import { BankDrawer } from "@/features/progress/BankDrawer";
 import { ProgressExplorer } from "@/features/progress/ProgressExplorer";
+import { GoalsPlanner } from "@/features/goals/GoalsPlanner";
 import { DirectOracle } from "@/features/oracle/DirectOracle";
 import { GearAndSlayer } from "@/features/progress/GearAndSlayer";
 import { NotesSheet } from "@/features/notes/NotesSheet";
 import { ChatView } from "@/features/chat/ChatView";
 function Shell() {
-  const { language } = useApp();
+  const { language, ask } = useApp();
   const [view, navigate] = useState<Section>("chat"),
     [bank, setBank] = useState(false),
     [noteCount, setNoteCount] = useState(0);
@@ -68,6 +69,9 @@ function Shell() {
               </div>
               <div className="progress-primary">
                 <ProgressExplorer />
+              </div>
+              <div className="goals-feature">
+                <GoalsPlanner onAskRoute={(prompt) => { void ask(prompt); navigate("chat"); }} />
               </div>
               <div className="oracle-feature">
                 <DirectOracle />

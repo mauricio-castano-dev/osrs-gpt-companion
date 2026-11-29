@@ -299,6 +299,9 @@ external CORS. Do not expose this desktop interface through port forwarding.
 | `POST /api/conversations` | Create a new persistent conversation thread, with CSRF. |
 | `POST /api/conversations/select` | Switch the active thread (`{ "id": 1 }`) and reload its RAM context. |
 | `POST` / `DELETE /api/conversations/delete` | Delete a thread and cascade-delete its messages (`{ "id": 1 }`), with CSRF. |
+| `GET /api/goals` | Evaluate saved goals in RAM against the active snapshot (8 presets and 23 skills); no inference. |
+| `POST /api/goals` | Save a `preset` or `skill` goal (max 50) in `memories.sqlite3`, with CSRF and `409` lock. |
+| `POST` / `DELETE /api/goals/delete` | Delete a saved goal (`{ "id": 1 }`), with CSRF and `409` lock. |
 | `GET /api/state-files` | List the active snapshot, recent paths, and valid sibling files; no inference. |
 | `POST /api/state-files/select` | Switch to `{ "path": "..." }`, validate the snapshot JSON, and save `recent_state_files` in `.auth/settings.json`, with CSRF and `409` lock. |
 | `POST /api/language` | Save `{ "language": "es" \| "en" \| "pt-BR" }` to `.auth/settings.json`, with CSRF and `409` lock. |
@@ -446,6 +449,12 @@ when available; missing values appear as «—». They are not guaranteed offers
 Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wiki
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
+
+### In-RAM Goal Planner and Vite code-splitting (0.12.0)
+
+Under **Equipo & Progreso**, `GoalsPlanner.tsx` lets you pin any of **8 curated OSRS presets** or add custom targets for the **23 canonical skills** (`2..99`), persisted in the `goals` table of `memories.sqlite3` (capped at **50 goals** with partial unique indexes and transactional duplicate checks). `goals.py` evaluates every goal in RAM against `StateMonitor.snapshot()`—covering >40 quests, aliases (`Desert Treasure` / `Monkey Madness`), diaries, and unavailable snapshots—with zero disk IO and zero model calls. The UI uses native `<progress>` and `<details>` elements (zero inline `style=` and zero `<img>` tags), connects to `GET /api/goals`, `POST /api/goals`, and `POST`/`DELETE /api/goals/delete` (with CSRF, `400` validation, and `409` busy lock), and provides a 1-click **Ask route** button to send missing requirements to chat.
+
+`frontend/vite.config.ts` configures `rolldownOptions.output.codeSplitting.groups` (`react-vendor`, `markdown-vendor`, `ui-vendor`), emitting 5 JS chunks in `frontend/dist/assets/*.js` all under **500 kB** with zero Vite chunk warnings while preserving synchronous prerendering, strict CSP, CSRF-free JS bundles, and `0.12.0` version alignment in `pyproject.toml` and `frontend/package.json`.
 
 ### Live Farming & Birdhouses alerts and multi-character switcher (0.11.0)
 
@@ -599,11 +608,13 @@ osrs-gpt-companion/
 ├── inference.py         # Responses API, SSE, and tool loop
 ├── state_monitor.py     # JSON cache and file events
 ├── memory_db.py         # Persistent SQLite FTS5 memory
+├── goals.py             # In-RAM goal evaluation (8 presets and 23 skills)
 ├── tools.py             # Schemas and dispatch for seven tools
 ├── wiki_client.py       # Prices, search, and item catalog cache
 ├── osrs_reader.py       # Previous reader retained for compatibility
 ├── test_agent.py        # Agent and monitor tests
 ├── test_queries.py      # Filters, limits, routing, and FTS5 search
+├── test_goals.py        # Goal planner unit tests
 ├── test_wiki_client.py  # Mocked APIs, cache, and User-Agent
 ├── test_companion.py    # Authentication and compatibility tests
 ├── examples/
@@ -622,7 +633,7 @@ osrs-gpt-companion/
 | `.auth/host.json` | Persistent installation identifier. |
 | `.auth/profile.dpapi` | Credentials encrypted for the current Windows user. |
 | `.auth/settings.json` | Last valid state path, `recent_state_files` (up to 10 `.json` paths), model, and language (`es`, `en`, `pt-BR`); written atomically. |
-| `memories.sqlite3` | Persistent goals, preferences, and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
+| `memories.sqlite3` | Persistent goals, preferences, saved goal planner entries (up to 50), and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
 | Item catalog cache | OSRS Wiki mapping in RAM, expiring after six hours. |
 | `<character_name>.json` | Character Snapshot data in the folder you selected. |
 
@@ -654,9 +665,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 21 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 23 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 109 tests; its bundle check requires running
+is available. The Python suite has 115 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope

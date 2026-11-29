@@ -206,3 +206,42 @@ export interface Model {
   display_name: string;
 }
 export type Section = "chat" | "state" | "gear" | "oracle" | "memory";
+
+type GoalCategory = "quest" | "diary" | "combat";
+type NumericGoalRequirement = { target: number; current: number | null; missing: number };
+
+export type GoalRequirement = { met: boolean } & (
+  | ({ type: "qp"; label: string } & NumericGoalRequirement)
+  | ({ type: "skill"; skill: string } & NumericGoalRequirement)
+  | { type: "quest"; quest: string; state: string }
+  | { type: "diary"; region: string; tier: string }
+);
+
+export interface GoalPreset {
+  key: string;
+  title: string;
+  category: GoalCategory;
+  summary_counts: { skills: number; quests: number; qp: number | null; diary: boolean };
+}
+
+export interface EvaluatedGoal {
+  id: number;
+  kind: "preset" | "skill";
+  preset_key: string | null;
+  category: GoalCategory | "skill";
+  title: string;
+  skill_name: string | null;
+  target_level: number | null;
+  completed: boolean;
+  progress_pct: number;
+  met_count: number;
+  total_count: number;
+  requirements: GoalRequirement[];
+}
+
+export interface GoalsResponse {
+  available: boolean;
+  goals: EvaluatedGoal[];
+  presets: GoalPreset[];
+  skills: string[];
+}

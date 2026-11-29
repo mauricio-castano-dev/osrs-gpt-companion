@@ -835,6 +835,104 @@ textarea::placeholder {
   color: #fecdd3;
   font-size: 12px;
 }
+.goals-feature {
+  margin-block: 10px;
+}
+.workspace[data-view="oracle"] .goals-feature {
+  display: none;
+}
+.goals-feature > details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.goals-feature > details > summary::-webkit-details-marker {
+  display: none;
+}
+.goals-feature > details[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.goal-form-row, .goal-head, .goal-meta, .goal-actions, .goal-reqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.goal-form-row {
+  align-items: end;
+  margin-block: 8px;
+}
+.goal-form-row label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  color: var(--muted);
+}
+.goal-form-row label:first-child {
+  flex: 1 1 120px;
+}
+#goal-level-input {
+  width: 7ch;
+}
+.goal-card {
+  --goal-progress-color: var(--gold);
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--inset);
+  padding: 9px;
+  margin-block: 8px;
+}
+.goal-card-complete {
+  --goal-progress-color: var(--green);
+}
+.goal-head {
+  align-items: center;
+  justify-content: space-between;
+}
+.goal-meta span, .req-chip {
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding-inline: 7px;
+  font-size: 11px;
+}
+.goal-meta span:last-child {
+  color: var(--goal-progress-color);
+}
+.goal-progress {
+  appearance: none;
+  overflow: hidden;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel-light);
+}
+.goal-progress::-webkit-progress-bar {
+  background: var(--panel-light);
+}
+.goal-progress::-webkit-progress-value {
+  background: var(--goal-progress-color);
+}
+.goal-progress::-moz-progress-bar {
+  background: var(--goal-progress-color);
+}
+.goal-reqs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.req-chip > span:first-child {
+  margin-inline-end: 4px;
+}
+.req-met {
+  color: #86efac;
+}
+.req-missing {
+  color: #fde68a;
+}
+.goal-actions {
+  justify-content: flex-end;
+}
 .bottom-nav {
   display: none;
 }

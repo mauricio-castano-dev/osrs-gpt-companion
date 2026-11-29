@@ -304,6 +304,9 @@ interface de desktop por redirecionamento de portas.
 | `POST /api/conversations` | Cria uma nova conversa persistente, com CSRF. |
 | `POST /api/conversations/select` | Alterna para a conversa `{ "id": 1 }` e recarrega seu contexto em RAM. |
 | `POST` / `DELETE /api/conversations/delete` | Exclui uma conversa e suas mensagens em cascata (`{ "id": 1 }`), com CSRF. |
+| `GET /api/goals` | Avalia metas salvas em RAM contra o snapshot ativo (8 presets e 23 habilidades); sem inferência. |
+| `POST /api/goals` | Salva uma meta `preset` ou `skill` (máx. 50) em `memories.sqlite3`, com CSRF e bloqueio `409`. |
+| `POST` / `DELETE /api/goals/delete` | Exclui uma meta salva (`{ "id": 1 }`), com CSRF e bloqueio `409`. |
 | `GET /api/state-files` | Lista o snapshot ativo, caminhos recentes e arquivos vizinhos válidos; sem inferência. |
 | `POST /api/state-files/select` | Troca para `{ "path": "..." }`, valida o snapshot JSON e salva `recent_state_files` em `.auth/settings.json`, com CSRF e bloqueio `409`. |
 | `POST /api/language` | Salva `{ "language": "es" \| "en" \| "pt-BR" }` em `.auth/settings.json`, com CSRF e bloqueio `409`. |
@@ -455,6 +458,12 @@ disponíveis; campos ausentes aparecem como «—». Não são ofertas garantida
 A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS Wiki.
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
+
+### Planejador de metas em RAM e code-splitting do Vite (0.12.0)
+
+Em **Equipo & Progreso**, `GoalsPlanner.tsx` permite fixar qualquer uma das **8 metas predefinidas** de OSRS ou adicionar metas personalizadas para as **23 habilidades canônicas** (`2..99`), salvas na tabela `goals` de `memories.sqlite3` (até **50 metas**, com índices únicos parciais e verificação transacional de duplicatas). `goals.py` avalia cada meta em RAM usando `StateMonitor.snapshot()` —cobrindo >40 missões, aliases (`Desert Treasure` / `Monkey Madness`), diários e snapshots indisponíveis— sem leituras de disco nem chamadas ao modelo. A interface usa `<progress>` e `<details>` nativos (zero `style=` inline e zero tags `<img>`), consome `GET /api/goals`, `POST /api/goals` e `POST`/`DELETE /api/goals/delete` (com CSRF, validação `400` e bloqueio `409`) e inclui um botão de 1 clique (**Pedir rota**) para enviar os requisitos pendentes ao chat.
+
+`frontend/vite.config.ts` configura `rolldownOptions.output.codeSplitting.groups` (`react-vendor`, `markdown-vendor`, `ui-vendor`), emitindo 5 chunks JS em `frontend/dist/assets/*.js`, todos abaixo de **500 kB** sem avisos do Vite, preservando pré-renderização síncrona, CSP estrita, bundles JS sem token CSRF e alinhamento da versão `0.12.0` em `pyproject.toml` e `frontend/package.json`.
 
 ### Alertas ao vivo de Farming/Birdhouses e seletor multi-personagem (0.11.0)
 
@@ -609,11 +618,13 @@ osrs-gpt-companion/
 ├── inference.py         # Responses API, SSE e ciclo de ferramentas
 ├── state_monitor.py     # Cache do JSON e eventos de arquivos
 ├── memory_db.py         # Memória persistente SQLite FTS5
+├── goals.py             # Avaliação de metas em RAM (8 presets e 23 habilidades)
 ├── tools.py             # Esquemas e execução das sete ferramentas
 ├── wiki_client.py       # Preços, busca e cache do catálogo
 ├── osrs_reader.py       # Leitor anterior mantido por compatibilidade
 ├── test_agent.py        # Testes do agente e do monitor
 ├── test_queries.py      # Filtros, limites, rotas e busca FTS5
+├── test_goals.py        # Testes do planejador de metas
 ├── test_wiki_client.py  # APIs simuladas, cache e User-Agent
 ├── test_companion.py    # Testes de autenticação e compatibilidade
 ├── examples/
@@ -632,7 +643,7 @@ osrs-gpt-companion/
 | `.auth/host.json` | Identificador persistente da instalação. |
 | `.auth/profile.dpapi` | Credenciais criptografadas para o usuário atual do Windows. |
 | `.auth/settings.json` | Último caminho de estado válido, `recent_state_files` (até 10 caminhos `.json`), modelo e idioma (`es`, `en`, `pt-BR`); gravação atômica. |
-| `memories.sqlite3` | Metas, preferências e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
+| `memories.sqlite3` | Metas, preferências, metas salvas do planejador (até 50) e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
 | Cache do catálogo | Mapping de itens da OSRS Wiki em RAM; expira após seis horas. |
 | `<nome_do_personagem>.json` | Dados exportados pelo Character Snapshot na pasta escolhida. |
 
@@ -665,9 +676,9 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa 21 testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 23 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 109 testes; a verificação do
+quando Node está disponível. A suíte Python tem 115 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual

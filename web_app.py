@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import requests
 from auth import CompanionError
 from inference import answer, list_models
+import goals as goal_planner
 import memory_db
 from memory_db import list_memories, delete_memory, save_memory, search_memory
 from state_monitor import format_relative_time, is_character_snapshot_file
@@ -302,10 +303,31 @@ class AppState:
         return {'active_id': active_id, 'threads': memory_db.list_threads(),
                 'messages': memory_db.load_thread_messages(thread_id) if thread_id is not None else []}
 
+    def goals_payload(self):
+        return goal_planner.evaluate_goals(memory_db.list_goals(), self.monitor.snapshot())
+
+    def _save_goal(self, data):
+        kind = data.get('kind')
+        if kind == 'preset' and set(data) == {'kind', 'preset_key'}:
+            key = data['preset_key']
+            if isinstance(key, str) and key in goal_planner.PRESETS_BY_KEY:
+                return memory_db.save_goal('preset', preset_key=key)
+        elif kind == 'skill' and set(data) == {'kind', 'skill_name', 'target_level'}:
+            skill = goal_planner.normalize_skill_name(data['skill_name'])
+            if skill is not None:
+                return memory_db.save_goal('skill', skill_name=skill, target_level=data['target_level'])
+        raise ValueError('Meta invalida.')
+
     def mutate_persistence(self, path, data):
         if not self.lock.acquire(blocking=False):
             raise ApiError(409, 'Hay una respuesta en curso. Espera a que termine.')
         try:
+            if path == '/api/goals':
+                return {**self._save_goal(data), **self.goals_payload()}
+            if path == '/api/goals/delete':
+                if set(data) != {'id'}:
+                    raise ValueError('Se requiere solo id.')
+                return {**memory_db.delete_goal(data['id']), **self.goals_payload()}
             if path == '/api/memories/update':
                 if set(data) != {'id', 'tema', 'contenido'}:
                     raise ValueError('Se requieren id, tema y contenido.')
@@ -514,6 +536,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/status':
                 self.json(200, self.server.app.status())
+            elif path == '/api/goals':
+                self.json(200, self.server.app.goals_payload())
             elif path == '/api/state-files':
                 self.json(200, self.server.app.list_state_files())
             elif path == '/api/window':
@@ -602,11 +626,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitted(mutation=True):
             return
         path = urlsplit(self.path).path
-        persistence_paths = {'/api/memories/update', '/api/conversations',
+        persistence_paths = {'/api/goals', '/api/goals/delete', '/api/memories/update', '/api/conversations',
                              '/api/conversations/select', '/api/conversations/delete'}
         post_paths = persistence_paths | {'/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
                                           '/api/model', '/api/window'}
-        delete_paths = {'/api/memories/delete', '/api/conversations/delete'}
+        delete_paths = {'/api/goals/delete', '/api/memories/delete', '/api/conversations/delete'}
         if path not in (delete_paths if self.command == 'DELETE' else post_paths):
             self.json(404, {'error': 'Ruta no disponible.'})
             return

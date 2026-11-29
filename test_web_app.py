@@ -582,8 +582,51 @@ class WebTests(unittest.TestCase):
         self.assertLess(html.index('id="memory-form"'), html.index('id="memories"'))
         self.answer.assert_not_called()
 
+    def test_goals_endpoints_evaluate_locally_and_support_both_delete_methods(self):
+        path = '/api/goals'
+        initial = self.http.get(self.base + path, timeout=5).json()
+        self.assertTrue(initial['available'])
+        self.assertEqual(initial['goals'], [])
+        self.assertEqual(len(initial['presets']), 8)
+        preset = {'kind': 'preset', 'preset_key': 'dragon_slayer_ii'}
+        pinned = self.post(path, preset).json()
+        self.assertTrue(pinned['saved'])
+        self.assertEqual(pinned['goals'][0]['title'], 'Dragon Slayer II')
+        duplicate = self.post(path, preset).json()
+        self.assertTrue(duplicate['duplicate'])
+        self.assertEqual(duplicate['id'], pinned['id'])
+        skill = self.post(path, {'kind': 'skill', 'skill_name': 'Defense', 'target_level': 83}).json()
+        self.assertEqual(skill['goals'][0]['title'], 'Defence 83')
+        self.assertTrue(self.post(path + '/delete', {'id': pinned['id']}).json()['deleted'])
+        removed = self.http.delete(self.base + path + '/delete', json={'id': skill['id']},
+                                   headers={'X-CSRF-Token': self.server.app.csrf}, timeout=5)
+        self.assertTrue(removed.json()['deleted'])
+        self.assertEqual(removed.json()['goals'], [])
+        self.answer.assert_not_called()
+
+    def test_goals_reject_invalid_mutations_and_busy_chat(self):
+        path = '/api/goals'
+        preset = {'kind': 'preset', 'preset_key': 'dragon_slayer_ii'}
+        self.assertEqual(self.post(path, preset, **{'X-CSRF-Token': 'wrong'}).status_code, 403)
+        with self.server.app.lock:
+            self.assertEqual(self.post(path, preset).status_code, 409)
+            self.assertEqual(self.post(path + '/delete', {'id': 1}).status_code, 409)
+        skill = {'kind': 'skill', 'skill_name': 'Slayer', 'target_level': 83}
+        invalid = [{**preset, 'preset_key': 'unknown'}, {**preset, 'extra': True},
+                   {**skill, 'skill_name': 'unknown'},
+                   *({**skill, 'target_level': level} for level in (False, 1, 100))]
+        for payload in invalid:
+            self.assertEqual(self.post(path, payload).status_code, 400, payload)
+        self.assertEqual(self.post(path + '/delete', {'id': True}).status_code, 400)
+        self.assertEqual(memory_db.list_goals(), [])
+        self.answer.assert_not_called()
+
     @unittest.skipUnless((web_app.DIST_ROOT / 'index.html').is_file(), 'Compila frontend con npm run build')
     def test_react_bundle_assets_keep_mime_csp_and_session_token_out_of_javascript(self):
+        js_files = list((web_app.DIST_ROOT / 'assets').glob('*.js'))
+        self.assertGreaterEqual(len(js_files), 2)
+        for file in js_files:
+            self.assertLess(file.stat().st_size, 500_000, file.name)
         page = self.http.get(self.base, timeout=5)
         self.assertIn('id="root"', page.text)
         self.assertNotIn('@@APP@@', page.text)

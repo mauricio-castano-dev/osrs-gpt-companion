@@ -29,6 +29,16 @@ def _connect():
                 tools_json TEXT, metrics_json TEXT, last_updated TEXT, created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);
+            CREATE TABLE IF NOT EXISTS goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL CHECK(kind IN ('preset', 'skill')),
+                preset_key TEXT,
+                skill_name TEXT,
+                target_level INTEGER,
+                created_at TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_goals_preset ON goals(preset_key) WHERE kind = 'preset';
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_goals_skill ON goals(skill_name, target_level) WHERE kind = 'skill';
         ''')
         return connection
     except BaseException:
@@ -236,3 +246,51 @@ def clear_thread_messages(thread_id):
         connection.execute('DELETE FROM chat_messages WHERE thread_id = ?', (thread_id,))
         connection.execute('UPDATE chat_threads SET updated_at = ? WHERE id = ?', (_now(), thread_id))
         return {'cleared': True, 'id': thread_id}
+
+
+
+def list_goals(limit=50):
+    _integer(limit, 100)
+    with closing(_connect()) as connection:
+        rows = connection.execute('SELECT * FROM goals ORDER BY id DESC LIMIT ?', (limit,))
+        return [dict(row) for row in rows]
+
+
+def save_goal(kind, preset_key=None, skill_name=None, target_level=None):
+    if kind == 'preset':
+        if skill_name is not None or target_level is not None:
+            raise ValueError('Una meta predefinida solo admite preset_key.')
+        preset_key = _text(preset_key, 80)
+        if not re.fullmatch(r'[a-z0-9_-]+', preset_key):
+            raise ValueError('Clave de meta invalida.')
+        lookup = "SELECT id FROM goals WHERE kind = 'preset' AND preset_key = ?"
+        params = (preset_key,)
+    elif kind == 'skill':
+        if preset_key is not None:
+            raise ValueError('Una meta de habilidad no admite preset_key.')
+        skill_name = _text(skill_name, 40)
+        if type(target_level) is not int or not 2 <= target_level <= 99:
+            raise ValueError('Nivel objetivo invalido.')
+        lookup = "SELECT id FROM goals WHERE kind = 'skill' AND skill_name = ? AND target_level = ?"
+        params = (skill_name, target_level)
+    else:
+        raise ValueError('Tipo de meta invalido.')
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        duplicate = connection.execute(lookup, params).fetchone()
+        if duplicate:
+            return {'saved': False, 'duplicate': True, 'id': duplicate['id']}
+        if connection.execute('SELECT count(*) FROM goals').fetchone()[0] >= 50:
+            raise ValueError('Limite de 50 metas alcanzado.')
+        cursor = connection.execute(
+            'INSERT INTO goals(kind, preset_key, skill_name, target_level, created_at) VALUES (?, ?, ?, ?, ?)',
+            (kind, preset_key, skill_name, target_level, _now()),
+        )
+        return {'saved': True, 'id': cursor.lastrowid}
+
+
+def delete_goal(goal_id):
+    _integer(goal_id)
+    with closing(_connect()) as connection, connection:
+        cursor = connection.execute('DELETE FROM goals WHERE id = ?', (goal_id,))
+        return {'deleted': cursor.rowcount > 0, 'id': goal_id}

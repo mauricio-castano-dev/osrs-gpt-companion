@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.12.0 — 2026-11-28
+
+- Planificador de metas local en RAM sin llamadas al modelo: tabla `goals` en `memories.sqlite3` (`memory_db.py`, índices únicos parciales, comprobación de duplicados en transacción `BEGIN IMMEDIATE` y límite de 50 metas) y módulo `goals.py` con 8 metas predefinidas de OSRS, 23 habilidades canónicas con alias, evaluación completa de >40 misiones, diarios y estado no disponible sin lecturas de disco.
+- API local de metas (`GET /api/goals`, `POST /api/goals`, `POST`/`DELETE /api/goals/delete` en `web_app.py`, con protecciones loopback/Host/Origin/Sec-Fetch-Site/CSRF, bloqueo `409` durante el chat y validación `400`) y panel `GoalsPlanner.tsx` en `#gear-content` con `<progress>` y `<details>` nativos (cero `style=` en línea y cero `<img>`), traducciones `es`/`en`/`pt-BR` y botón de 1 clic para pedir ruta al chat.
+- Code-splitting con Vite 8 Rolldown en `frontend/vite.config.ts` (`react-vendor`, `markdown-vendor`, `ui-vendor`): 5 chunks JS en `frontend/dist/assets/*.js` todos menores de `500 kB` (`0.71 kB`–`213.78 kB`) sin avisos de tamaño de Vite, conservando prerenderizado síncrono, CSP estricta y ausencia de token CSRF en los JS.
+- Versión `0.12.0` alineada en `pyproject.toml` (añadiendo `"goals"` en `py-modules`) y `frontend/package.json`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **115 pruebas Python**, **23 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.11.0 — 2026-11-28
 
 - Selector multi-personaje en caliente: `is_character_snapshot_file` (validación de JSON regular `.json` de hasta 1 MiB, `utf-8-sig`, claves de Character Snapshot y `allow_nan=False`) y `StateMonitor.switch_path` / `restore_unavailable_path` thread-safe con reversión automática y cambio de carpeta vigilada por `watchdog` en `state_monitor.py`.

@@ -15,7 +15,7 @@ import { DirectOracle } from "@/features/oracle/DirectOracle";
 import { countdown } from "@/lib/format";
 import { cachedProgress } from "@/features/progress/cache";
 import { api } from "@/api/client";
-import type { Status, WindowState } from "@/types/osrs";
+import type { EvaluatedGoal, GoalsResponse, Status, WindowState } from "@/types/osrs";
 vi.mock("@/api/client", async (original) => ({
   ...(await original<typeof import("@/api/client")>()),
   api: vi.fn(),
@@ -45,8 +45,32 @@ const status: Status = {
   state_file: "ExamplePlayer.json",
   busy: false,
 };
+const presetGoal: EvaluatedGoal = {
+  id: 1, kind: "preset", preset_key: "dragon_slayer_ii", category: "quest",
+  title: "Dragon Slayer II", skill_name: null, target_level: null,
+  completed: false, progress_pct: 50, met_count: 1, total_count: 2,
+  requirements: [
+    { type: "skill", skill: "Magic", current: 75, target: 75, missing: 0, met: true },
+    { type: "quest", quest: "Dream Mentor", state: "NOT_STARTED", met: false },
+  ],
+};
+const skillGoal: EvaluatedGoal = {
+  id: 2, kind: "skill", preset_key: null, category: "skill",
+  title: "Slayer 83", skill_name: "Slayer", target_level: 83,
+  completed: false, progress_pct: 84, met_count: 0, total_count: 1,
+  requirements: [
+    { type: "skill", skill: "Slayer", current: 70, target: 83, missing: 13, met: false },
+  ],
+};
 beforeEach(() => {
   localStorage.removeItem("runescribe.run_alerts");
+  let goals: GoalsResponse = {
+    available: true, goals: [], skills: ["Slayer"],
+    presets: [{
+      key: "dragon_slayer_ii", title: "Dragon Slayer II", category: "quest",
+      summary_counts: { skills: 1, quests: 1, qp: null, diary: false },
+    }],
+  };
   let nativeWindow: WindowState = {
     native: true,
     always_on_top: false,
@@ -67,6 +91,17 @@ beforeEach(() => {
     if (path === "/api/state-files")
       return { active: status.state_file, candidates: [] } as never;
     if (path === "/api/conversations") return {} as never;
+    if (path === "/api/goals") {
+      if (!body) return goals as never;
+      const goal = (body as { kind: string }).kind === "preset" ? presetGoal : skillGoal;
+      const duplicate = goals.goals.some(({ id }) => id === goal.id);
+      if (!duplicate) goals = { ...goals, goals: [...goals.goals, goal] };
+      return { ...goals, saved: !duplicate, duplicate } as never;
+    }
+    if (path === "/api/goals/delete") {
+      goals = { ...goals, goals: goals.goals.filter(({ id }) => id !== (body as { id: number }).id) };
+      return { ...goals, deleted: true } as never;
+    }
     if (path.startsWith("/api/memories"))
       return (body ? { saved: true, id: 1 } : { memories: [] }) as never;
     if (path.startsWith("/api/bank"))
@@ -102,6 +137,59 @@ beforeEach(() => {
     return {} as never;
   });
 });
+
+describe("Goal planner", () => {
+  async function openPlanner() {
+    const { container } = render(<App />);
+    await screen.findByText("Example Player");
+    fireEvent.click(screen.getByRole("button", { name: "Progreso" }));
+    const planner = container.querySelector<HTMLElement>(".goals-feature")!;
+    await within(planner).findByRole("option", { name: "Dragon Slayer II" });
+    return planner;
+  }
+
+  it("pins a preset and renders live requirements without asking the model or adding inline styles", async () => {
+    const planner = await openPlanner();
+    const goals = within(planner);
+    fireEvent.change(goals.getByLabelText("Meta predefinida"), { target: { value: "dragon_slayer_ii" } });
+    fireEvent.click(goals.getByRole("button", { name: "Fijar meta" }));
+    const progress = await goals.findByRole("progressbar");
+    expect(progress).toHaveAttribute("value", "50");
+    expect(progress).toHaveAttribute("max", "100");
+    expect(planner.querySelector(".req-met")).toHaveTextContent("Magic 75");
+    expect(planner.querySelector(".req-missing")).toHaveTextContent("Dream Mentor");
+    expect(vi.mocked(api)).toHaveBeenCalledWith("/api/goals", { kind: "preset", preset_key: "dragon_slayer_ii" });
+    expect(vi.mocked(api).mock.calls.some(([path]) => path.startsWith("/api/chat"))).toBe(false);
+    expect(planner.querySelector("img, [style]")).toBeNull();
+  });
+
+  it("adds a skill goal, sends its route prompt to chat, then removes the goal", async () => {
+    const planner = await openPlanner();
+    const goals = within(planner);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 404 })));
+    try {
+      fireEvent.change(goals.getByLabelText("Habilidad"), { target: { value: "Slayer" } });
+      fireEvent.change(goals.getByLabelText("Nivel objetivo"), { target: { value: "83" } });
+      fireEvent.submit(planner.querySelector("#goal-skill-form")!);
+      expect(await goals.findByRole("heading", { name: "Slayer 83" })).toBeInTheDocument();
+      expect(vi.mocked(api)).toHaveBeenCalledWith("/api/goals", { kind: "skill", skill_name: "Slayer", target_level: 83 });
+      fireEvent.click(goals.getByRole("button", { name: "Pedir ruta" }));
+      await waitFor(() => expect(vi.mocked(api)).toHaveBeenCalledWith("/api/chat", {
+        message: "¿Qué ruta me recomiendas para Slayer 83? Requisitos pendientes: Slayer 83.",
+      }));
+      expect(await screen.findByText("Example answer")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Progreso" }));
+      const remove = goals.getByRole("button", { name: "Eliminar" });
+      await waitFor(() => expect(remove).toBeEnabled());
+      fireEvent.click(remove);
+      expect(await goals.findByText("No hay metas guardadas.")).toBeInTheDocument();
+      expect(vi.mocked(api)).toHaveBeenCalledWith("/api/goals/delete", { id: 2 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("RuneScribe modular frontend", () => {
   it("hydrates the saved language and persists language changes", async () => {
     const fallback = vi.mocked(api).getMockImplementation()!;
