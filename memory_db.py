@@ -39,6 +39,14 @@ def _connect():
             );
             CREATE UNIQUE INDEX IF NOT EXISTS idx_goals_preset ON goals(preset_key) WHERE kind = 'preset';
             CREATE UNIQUE INDEX IF NOT EXISTS idx_goals_skill ON goals(skill_name, target_level) WHERE kind = 'skill';
+            CREATE TABLE IF NOT EXISTS ge_watchlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_name TEXT NOT NULL,
+                target_buy INTEGER,
+                target_sell INTEGER,
+                created_at TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_ge_watchlist_name ON ge_watchlist(lower(item_name));
         ''')
         return connection
     except BaseException:
@@ -294,3 +302,39 @@ def delete_goal(goal_id):
     with closing(_connect()) as connection, connection:
         cursor = connection.execute('DELETE FROM goals WHERE id = ?', (goal_id,))
         return {'deleted': cursor.rowcount > 0, 'id': goal_id}
+
+
+
+def list_watchlist(limit=25):
+    _integer(limit, 50)
+    with closing(_connect()) as connection:
+        rows = connection.execute('SELECT * FROM ge_watchlist ORDER BY id DESC LIMIT ?', (limit,))
+        return [dict(row) for row in rows]
+
+
+def save_watchlist_item(item_name, target_buy=None, target_sell=None):
+    item_name = _text(item_name, 100)
+    for target in (target_buy, target_sell):
+        if target is not None:
+            _integer(target, 2_147_483_647)
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        existing = connection.execute(
+            'SELECT id FROM ge_watchlist WHERE lower(item_name) = lower(?)', (item_name,)
+        ).fetchone()
+        if existing:
+            return {'saved': False, 'duplicate': True, 'id': existing['id']}
+        if connection.execute('SELECT count(*) FROM ge_watchlist').fetchone()[0] >= 20:
+            raise ValueError('Limite de 20 objetos en seguimiento alcanzado.')
+        cursor = connection.execute(
+            'INSERT INTO ge_watchlist(item_name, target_buy, target_sell, created_at) VALUES (?, ?, ?, ?)',
+            (item_name, target_buy, target_sell, _now()),
+        )
+        return {'saved': True, 'id': cursor.lastrowid}
+
+
+def delete_watchlist_item(item_id):
+    _integer(item_id)
+    with closing(_connect()) as connection, connection:
+        cursor = connection.execute('DELETE FROM ge_watchlist WHERE id = ?', (item_id,))
+        return {'deleted': cursor.rowcount > 0, 'id': item_id}

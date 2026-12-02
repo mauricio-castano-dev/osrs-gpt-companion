@@ -18,7 +18,9 @@ import requests
 from auth import CompanionError
 from inference import answer, list_models
 import goals as goal_planner
+import market
 import memory_db
+from session_tracker import SessionTracker
 from memory_db import list_memories, delete_memory, save_memory, search_memory
 from state_monitor import format_relative_time, is_character_snapshot_file
 from tools import ToolRouter
@@ -117,6 +119,7 @@ class AppState:
         if save_settings_fn is None:
             save_settings_fn = save_settings
         self.monitor = monitor
+        self.session_tracker = SessionTracker()
         self.model = model
         self.router = router if router is not None else ToolRouter(monitor)
         self.answer = answer_fn or answer
@@ -303,6 +306,28 @@ class AppState:
         return {'active_id': active_id, 'threads': memory_db.list_threads(),
                 'messages': memory_db.load_thread_messages(thread_id) if thread_id is not None else []}
 
+    def session_payload(self):
+        return self.session_tracker.summary(str(self.monitor.path), self.monitor.snapshot())
+
+    def reset_session(self):
+        return self.session_tracker.reset(str(self.monitor.path), self.monitor.snapshot())
+
+    def watchlist_payload(self, refresh=False):
+        return market.evaluate_watchlist(memory_db.list_watchlist(), ge_fn=self.ge_fn, refresh=refresh)
+
+    def alch_payload(self, query='', nature_raw=''):
+        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100 or chr(0) in query:
+            raise ApiError(400, 'Indica un objeto de 1 a 100 caracteres.')
+        nature_override = None
+        if nature_raw != '':
+            if not isinstance(nature_raw, str) or not nature_raw.isascii() or not nature_raw.isdecimal():
+                raise ApiError(400, 'Precio de Nature rune invalido.')
+            digits = nature_raw.lstrip('0')
+            if not digits or len(digits) > 5 or int(digits) > 10000:
+                raise ApiError(400, 'Precio de Nature rune invalido.')
+            nature_override = int(digits)
+        return market.calculate_high_alch(self.ge_fn, query.strip(), nature_override)
+
     def goals_payload(self):
         return goal_planner.evaluate_goals(memory_db.list_goals(), self.monitor.snapshot())
 
@@ -322,6 +347,14 @@ class AppState:
         if not self.lock.acquire(blocking=False):
             raise ApiError(409, 'Hay una respuesta en curso. Espera a que termine.')
         try:
+            if path == '/api/watchlist':
+                if 'item_name' not in data or set(data) - {'item_name', 'target_buy', 'target_sell'}:
+                    raise ValueError('Objeto en seguimiento invalido.')
+                return {**memory_db.save_watchlist_item(**data), **self.watchlist_payload()}
+            if path == '/api/watchlist/delete':
+                if set(data) != {'id'}:
+                    raise ValueError('Se requiere solo id.')
+                return {**memory_db.delete_watchlist_item(data['id']), **self.watchlist_payload()}
             if path == '/api/goals':
                 return {**self._save_goal(data), **self.goals_payload()}
             if path == '/api/goals/delete':
@@ -536,6 +569,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/status':
                 self.json(200, self.server.app.status())
+            elif path == '/api/session':
+                self.json(200, self.server.app.session_payload())
+            elif path in ('/api/watchlist', '/api/alch'):
+                params = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                if path == '/api/watchlist':
+                    refresh = params.get('refresh', ['0'])[0]
+                    if refresh not in ('0', '', 'false', '1', 'true'):
+                        raise ApiError(400, 'Parametro refresh invalido.')
+                    self.json(200, self.server.app.watchlist_payload(refresh in ('1', 'true')))
+                else:
+                    self.json(200, self.server.app.alch_payload(
+                        params.get('q', [''])[0], params.get('nature', [''])[0]))
             elif path == '/api/goals':
                 self.json(200, self.server.app.goals_payload())
             elif path == '/api/state-files':
@@ -626,11 +671,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitted(mutation=True):
             return
         path = urlsplit(self.path).path
-        persistence_paths = {'/api/goals', '/api/goals/delete', '/api/memories/update', '/api/conversations',
+        persistence_paths = {'/api/watchlist', '/api/watchlist/delete', '/api/goals', '/api/goals/delete', '/api/memories/update', '/api/conversations',
                              '/api/conversations/select', '/api/conversations/delete'}
-        post_paths = persistence_paths | {'/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
+        post_paths = persistence_paths | {'/api/session/reset', '/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
                                           '/api/model', '/api/window'}
-        delete_paths = {'/api/goals/delete', '/api/memories/delete', '/api/conversations/delete'}
+        delete_paths = {'/api/watchlist/delete', '/api/goals/delete', '/api/memories/delete', '/api/conversations/delete'}
         if path not in (delete_paths if self.command == 'DELETE' else post_paths):
             self.json(404, {'error': 'Ruta no disponible.'})
             return
@@ -647,6 +692,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Se requiere un objeto JSON.')
             if path in persistence_paths:
                 self.json(200, self.server.app.mutate_persistence(path, data))
+            elif path == '/api/session/reset':
+                if data:
+                    raise ValueError('El reinicio no admite parametros.')
+                self.json(200, self.server.app.reset_session())
             elif path == '/api/window':
                 status, result = self.server.app.window.update(data)
                 self.json(status, result)

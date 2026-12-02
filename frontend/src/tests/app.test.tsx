@@ -12,10 +12,15 @@ import { renderToString } from "react-dom/server";
 import { App } from "@/components/layout/AppShell";
 import { MessageBubble } from "@/features/chat/MessageBubble";
 import { DirectOracle } from "@/features/oracle/DirectOracle";
+import { MarketPanel } from "@/features/oracle/MarketPanel";
+import { SessionProgressCard } from "@/features/character/SessionProgressCard";
+import { AppProvider } from "@/api/AppContext";
 import { countdown } from "@/lib/format";
 import { cachedProgress } from "@/features/progress/cache";
 import { api } from "@/api/client";
-import type { EvaluatedGoal, GoalsResponse, Status, WindowState } from "@/types/osrs";
+import type {
+  AlchResponse, EvaluatedGoal, GoalsResponse, SessionProgress, Status, WatchlistItem, WindowState,
+} from "@/types/osrs";
 vi.mock("@/api/client", async (original) => ({
   ...(await original<typeof import("@/api/client")>()),
   api: vi.fn(),
@@ -62,6 +67,13 @@ const skillGoal: EvaluatedGoal = {
     { type: "skill", skill: "Slayer", current: 70, target: 83, missing: 13, met: false },
   ],
 };
+const emptySession: SessionProgress = {
+  available: true, state_file: status.state_file, username: "Example Player",
+  started_at: "2026-12-02T12:00:00Z", elapsed_seconds: 0, total_xp_gained: 0,
+  xp_per_hour: 0, levels_gained: 0, gp_delta: 0, quest_points_gained: 0,
+  skill_deltas: [], kill_deltas: [],
+};
+
 beforeEach(() => {
   localStorage.removeItem("runescribe.run_alerts");
   let goals: GoalsResponse = {
@@ -78,8 +90,54 @@ beforeEach(() => {
     width: 440,
     height: 860,
   };
+  let session: SessionProgress = {
+    ...emptySession, elapsed_seconds: 1800, total_xp_gained: 150, xp_per_hour: 300,
+    levels_gained: 1, gp_delta: -250, quest_points_gained: 2,
+    skill_deltas: [{ skill: "Magic", xp_gained: 150, level_delta: 1, xp_per_hour: 300 }],
+    kill_deltas: [{ boss: "Example boss", gained: 2, current: 4 }],
+  };
+  let watched: WatchlistItem[] = [];
+  const prices = { high: 120, low: 100, highTime: null, lowTime: null, limit: 100, highalch: 400 };
   vi.mocked(api).mockReset();
   vi.mocked(api).mockImplementation(async (path, body) => {
+    if (path === "/api/session") return session as never;
+    if (path === "/api/session/reset") {
+      session = emptySession;
+      return session as never;
+    }
+    if (path === "/api/watchlist") {
+      if (!body) return { refreshed: false, nature_rune_cost: null, items: watched } as never;
+      const item = body as Pick<WatchlistItem, "item_name" | "target_buy" | "target_sell">;
+      watched = [{
+        ...item, id: 1, created_at: "2026-12-02T12:00:00Z", high: null, low: null,
+        highTime: null, lowTime: null, limit: null, highalch: null, ge_tax: null,
+        net_margin: null, alch_profit: null, buy_alert: false, sell_alert: false,
+      }];
+      return { saved: true, id: 1, refreshed: false, nature_rune_cost: null, items: watched } as never;
+    }
+    if (path === "/api/watchlist?refresh=1") {
+      return {
+        refreshed: true, nature_rune_cost: 80,
+        items: watched.map((item) => ({
+          ...item, ...prices, ge_tax: 2, net_margin: 18, alch_profit: 200,
+          buy_alert: true, sell_alert: true,
+        })),
+      } as never;
+    }
+    if (path === "/api/watchlist/delete") {
+      watched = [];
+      return { deleted: true, id: 1, refreshed: false, nature_rune_cost: null, items: watched } as never;
+    }
+    if (path.startsWith("/api/alch?")) {
+      const response: AlchResponse = {
+        ok: true, nature_rune_cost: 80, nature_rune_source: "override", casts_per_hour: 1200,
+        truncated: false, matches: [{
+          ...prices, name: "Example item", buy_price: 120, profit_per_cast: 200,
+          roi_pct: 100, profit_per_limit: 20000, profit_per_hour: 240000, profitable: true,
+        }],
+      };
+      return response as never;
+    }
     if (path === "/api/status")
       return { ...status, window: nativeWindow } as never;
     if (path === "/api/window") {
@@ -635,6 +693,61 @@ describe("RuneScribe modular frontend", () => {
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
     expect(screen.getByText("Example")).toBeInTheDocument();
   });
+  it("shows session XP/h, GP and activity deltas and resets without chat", async () => {
+    render(<AppProvider><SessionProgressCard /></AppProvider>);
+    const card = within(document.querySelector<HTMLElement>("#session-progress")!);
+    expect(await card.findByText("300")).toBeVisible();
+    expect(card.getByText("-250")).toBeVisible();
+    expect(card.getByText("Magic")).toBeVisible();
+    expect(card.getByText("Example boss")).toBeVisible();
+    fireEvent.click(card.getByRole("button", { name: "Reiniciar sesión" }));
+    expect(await card.findByText("Sin cambios en la sesión.")).toBeVisible();
+    expect(card.queryByText("Magic")).toBeNull();
+    expect(card.queryByText("Example boss")).toBeNull();
+    expect(api).toHaveBeenCalledWith("/api/session/reset", {});
+    expect(vi.mocked(api).mock.calls.some(([path]) => path.startsWith("/api/chat"))).toBe(false);
+  });
+
+  it("adds targets, refreshes watchlist alerts and removes the item without chat", async () => {
+    render(<MarketPanel />);
+    const panel = within(document.querySelector<HTMLElement>("#watchlist-panel")!);
+    await panel.findByText("No hay objetos en seguimiento.");
+    fireEvent.change(panel.getByLabelText("Objeto a seguir"), { target: { value: "Example item" } });
+    fireEvent.change(panel.getByLabelText("Objetivo de compra (GP)"), { target: { value: "110" } });
+    fireEvent.change(panel.getByLabelText("Objetivo de venta (GP)"), { target: { value: "115" } });
+    fireEvent.click(panel.getByRole("button", { name: "Añadir" }));
+    expect(await panel.findByText("Example item")).toBeVisible();
+    expect(api).toHaveBeenCalledWith("/api/watchlist", {
+      item_name: "Example item", target_buy: 110, target_sell: 115,
+    });
+    fireEvent.click(panel.getByRole("button", { name: "Actualizar precios" }));
+    expect(await panel.findByText("Objetivo de compra alcanzado")).toHaveClass("watchlist-alert");
+    expect(panel.getByText("Objetivo de venta alcanzado")).toHaveClass("watchlist-alert");
+    expect(panel.getByText("18 GP")).toBeVisible();
+    expect(api).toHaveBeenCalledWith("/api/watchlist?refresh=1", undefined);
+    fireEvent.click(panel.getByRole("button", { name: "Quitar Example item" }));
+    expect(await panel.findByText("No hay objetos en seguimiento.")).toBeVisible();
+    expect(api).toHaveBeenCalledWith("/api/watchlist/delete", { id: 1 });
+    expect(vi.mocked(api).mock.calls.some(([path]) => path.startsWith("/api/chat"))).toBe(false);
+  });
+
+  it("calculates High Alch profit, ROI, limit profit and hourly GP with CSP-safe markup", async () => {
+    const { container } = render(<MarketPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "Calculadora de High Alch" }));
+    const panel = within(container.querySelector<HTMLElement>("#alch-panel")!);
+    fireEvent.change(panel.getByLabelText("Objeto para High Alch"), { target: { value: "Example item" } });
+    fireEvent.change(panel.getByLabelText("Coste de Nature rune (opcional)"), { target: { value: "80" } });
+    fireEvent.click(panel.getByRole("button", { name: "Calcular" }));
+    const results = within(panel.getByRole("status"));
+    expect(await results.findByText("200 GP")).toHaveClass("alch-positive");
+    expect(results.getByText("100%")).toBeVisible();
+    expect(results.getByText("20.000 GP")).toBeVisible();
+    expect(results.getByText("240.000 GP")).toBeVisible();
+    expect(results.getByText("Coste de Nature rune · 80 GP")).toBeVisible();
+    expect(api).toHaveBeenCalledWith("/api/alch?q=Example+item&nature=80");
+    expect(container.querySelector("img, [style]")).toBeNull();
+  });
+
   it("queries the direct oracle and only exposes Wiki HTTPS links", async () => {
     render(<DirectOracle />);
     fireEvent.change(screen.getByLabelText("Modo de consulta"), {

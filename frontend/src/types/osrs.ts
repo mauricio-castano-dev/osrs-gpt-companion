@@ -195,6 +195,77 @@ export interface GE {
   matches: GEItem[];
   truncated?: boolean;
 }
+type MarketPrices = Required<Omit<GEItem, "name">>;
+
+export interface WatchlistItem extends MarketPrices {
+  id: number;
+  item_name: string;
+  target_buy: number | null;
+  target_sell: number | null;
+  created_at: string;
+  ge_tax: number | null;
+  net_margin: number | null;
+  alch_profit: number | null;
+  buy_alert: boolean;
+  sell_alert: boolean;
+}
+
+export interface WatchlistResponse {
+  refreshed: boolean;
+  nature_rune_cost: number | null;
+  items: WatchlistItem[];
+  id?: number;
+  saved?: boolean;
+  duplicate?: boolean;
+  deleted?: boolean;
+}
+
+export interface AlchMatch extends MarketPrices {
+  name: string;
+  buy_price: number | null;
+  profit_per_cast: number | null;
+  roi_pct: number | null;
+  profit_per_limit: number | null;
+  profit_per_hour: number | null;
+  profitable: boolean;
+}
+
+export interface AlchResponse {
+  ok: true;
+  nature_rune_cost: number | null;
+  nature_rune_source: "observed" | "override" | "unavailable";
+  casts_per_hour: number;
+  matches: AlchMatch[];
+  truncated: boolean;
+}
+
+export interface SessionSkillDelta {
+  skill: string;
+  xp_gained: number;
+  level_delta: number;
+  xp_per_hour: number;
+}
+
+export interface SessionKillDelta {
+  boss: string;
+  gained: number;
+  current: number;
+}
+
+export interface SessionProgress {
+  available: boolean;
+  state_file: string;
+  username: string | null;
+  started_at: string | null;
+  elapsed_seconds: number;
+  total_xp_gained: number;
+  xp_per_hour: number;
+  levels_gained: number;
+  gp_delta: number | null;
+  quest_points_gained: number;
+  skill_deltas: SessionSkillDelta[];
+  kill_deltas: SessionKillDelta[];
+}
 export interface Wiki {
   ok?: boolean;
   extract?: string;

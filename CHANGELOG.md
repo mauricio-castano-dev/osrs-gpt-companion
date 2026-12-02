@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.13.0 — 2026-12-02
+
+- **Seguimiento GE** persistente en SQLite (`ge_watchlist` en `memory_db.py`, índice único insensible a mayúsculas, comprobación de duplicados `BEGIN IMMEDIATE`, límite de 20 objetos y objetivos opcionales `target_buy`/`target_sell`), módulo `market.py` (impuesto GE del 2 % desde 50 GP con tope de 5 M GP, margen neto, beneficio de High Alch, alertas de compra/venta y cero consultas al proveedor con `refresh=0`), endpoints `GET /api/watchlist[?refresh=1]`, `POST /api/watchlist`, `POST`/`DELETE /api/watchlist/delete` (CSRF, `409` durante el chat, `WikiError` → `502`), panel `MarketPanel.tsx` y botón de 1 clic en `DirectOracle.tsx`.
+- **Calculadora de High Alch** (`GET /api/alch?q=<item>[&nature=<int>]` en `web_app.py` + `market.py` + `MarketPanel.tsx`) con coste observado de Nature rune o valor manual (`1..10000`), beneficio por lanzamiento, ROI %, beneficio por límite de 4 h y GP/h a 1.200 lanzamientos/h, sin llamadas al modelo.
+- **Progreso de sesión en RAM** (`session_tracker.py`, `GET /api/session`, `POST /api/session/reset`, `SessionProgressCard.tsx`): seguimiento thread-safe y sin lecturas de disco de tiempo transcurrido, XP ganada, XP/h, niveles, delta neto de GP (monedas + platinum tokens), Quest Points, deltas por habilidad y bajas de jefes (hasta 12), con reinicio automático al cambiar `state_file` y reinicio manual disponible incluso durante el chat.
+- Versión `0.13.0` alineada en `pyproject.toml` (añadiendo `"market"` y `"session_tracker"` a `py-modules`) y `frontend/package.json`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **123 pruebas Python**, **26 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.12.0 — 2026-11-28
 
 - Planificador de metas local en RAM sin llamadas al modelo: tabla `goals` en `memories.sqlite3` (`memory_db.py`, índices únicos parciales, comprobación de duplicados en transacción `BEGIN IMMEDIATE` y límite de 50 metas) y módulo `goals.py` con 8 metas predefinidas de OSRS, 23 habilidades canónicas con alias, evaluación completa de >40 misiones, diarios y estado no disponible sin lecturas de disco.

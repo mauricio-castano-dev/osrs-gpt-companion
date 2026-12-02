@@ -1,8 +1,9 @@
-import { t } from "@/lib/i18n";
+import { t, type TranslationKey } from "@/lib/i18n";
 import { useState } from "react";
 import { Backpack } from "lucide-react";
 import { AppProvider, useApp } from "@/api/AppContext";
-import type { Section } from "@/types/osrs";
+import { api, errorText } from "@/api/client";
+import type { Section, WatchlistResponse } from "@/types/osrs";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TopAppBar } from "./TopAppBar";
@@ -10,10 +11,12 @@ import { BottomNav } from "./BottomNav";
 import { SkillsGrid } from "@/features/character/SkillsGrid";
 import { RunsTracker } from "@/features/character/RunsTracker";
 import { DailiesCard } from "@/features/character/DailiesCard";
+import { SessionProgressCard } from "@/features/character/SessionProgressCard";
 import { BankDrawer } from "@/features/progress/BankDrawer";
 import { ProgressExplorer } from "@/features/progress/ProgressExplorer";
 import { GoalsPlanner } from "@/features/goals/GoalsPlanner";
 import { DirectOracle } from "@/features/oracle/DirectOracle";
+import { MarketPanel } from "@/features/oracle/MarketPanel";
 import { GearAndSlayer } from "@/features/progress/GearAndSlayer";
 import { NotesSheet } from "@/features/notes/NotesSheet";
 import { ChatView } from "@/features/chat/ChatView";
@@ -22,6 +25,20 @@ function Shell() {
   const [view, navigate] = useState<Section>("chat"),
     [bank, setBank] = useState(false),
     [noteCount, setNoteCount] = useState(0);
+  const [watchlistRevision, setWatchlistRevision] = useState(0);
+  const [watchNotice, setWatchNotice] = useState<TranslationKey | null>(null);
+  const [watchError, setWatchError] = useState("");
+  async function watchItem(name: string) {
+    setWatchNotice(null);
+    setWatchError("");
+    try {
+      const result = await api<WatchlistResponse>("/api/watchlist", { item_name: name });
+      setWatchNotice(result.duplicate ? "watchlistDuplicate" : "watchlistAdded");
+      setWatchlistRevision((revision) => revision + 1);
+    } catch (err) {
+      setWatchError(errorText(err));
+    }
+  }
   const panel = view === "chat" ? "state" : view === "oracle" ? "gear" : view;
   return (
     <div className="app-shell">
@@ -53,6 +70,7 @@ function Shell() {
               <SkillsGrid />
               <RunsTracker />
               <DailiesCard />
+              <SessionProgressCard />
             </TabsContent>
             <TabsContent
               id="gear-content"
@@ -74,7 +92,13 @@ function Shell() {
                 <GoalsPlanner onAskRoute={(prompt) => { void ask(prompt); navigate("chat"); }} />
               </div>
               <div className="oracle-feature">
-                <DirectOracle />
+                <DirectOracle onWatchItem={watchItem} />
+                {(watchError || watchNotice) && (
+                  <p role="status">{watchError || (watchNotice && t(language, watchNotice))}</p>
+                )}
+              </div>
+              <div className="market-feature">
+                <MarketPanel watchlistRevision={watchlistRevision} />
               </div>
               <GearAndSlayer />
             </TabsContent>

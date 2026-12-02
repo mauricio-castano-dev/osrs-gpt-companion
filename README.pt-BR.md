@@ -304,6 +304,12 @@ interface de desktop por redirecionamento de portas.
 | `POST /api/conversations` | Cria uma nova conversa persistente, com CSRF. |
 | `POST /api/conversations/select` | Alterna para a conversa `{ "id": 1 }` e recarrega seu contexto em RAM. |
 | `POST` / `DELETE /api/conversations/delete` | Exclui uma conversa e suas mensagens em cascata (`{ "id": 1 }`), com CSRF. |
+| `GET /api/session` | Resumo de progresso da sessão em RAM (tempo, XP/h, níveis, GP, QP e KC); sem inferência. |
+| `POST /api/session/reset` | Reinicia a linha de base da sessão em RAM (`{}`), com CSRF; funciona durante o chat. |
+| `GET /api/watchlist` | Lista até 20 itens em `ge_watchlist` sem rede; com `?refresh=1` consulta preços, imposto GE de 2 %, margem, High Alch e alertas. |
+| `POST /api/watchlist` | Adiciona `{ "item_name": "...", "target_buy": ..., "target_sell": ... }`, com CSRF e bloqueio `409`. |
+| `POST` / `DELETE /api/watchlist/delete` | Remove um item monitorado (`{ "id": 1 }`), com CSRF e bloqueio `409`. |
+| `GET /api/alch?q=...` | Calcula lucro de High Alch por lançamento, ROI %, limite de 4 h e GP/h (1.200/h), com `&nature=...` opcional; sem modelo. |
 | `GET /api/goals` | Avalia metas salvas em RAM contra o snapshot ativo (8 presets e 23 habilidades); sem inferência. |
 | `POST /api/goals` | Salva uma meta `preset` ou `skill` (máx. 50) em `memories.sqlite3`, com CSRF e bloqueio `409`. |
 | `POST` / `DELETE /api/goals/delete` | Exclui uma meta salva (`{ "id": 1 }`), com CSRF e bloqueio `409`. |
@@ -458,6 +464,12 @@ disponíveis; campos ausentes aparecem como «—». Não são ofertas garantida
 A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS Wiki.
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
+
+### Monitoramento GE, calculadora de High Alch e progresso da sessão (0.13.0)
+
+Em **Equipo & Progreso**, `MarketPanel.tsx` reúne duas ferramentas locais sem chamadas ao modelo: **Monitoramento GE** (`ge_watchlist` em `memories.sqlite3`, até **20 itens** com unicidade sem distinção de maiúsculas e alertas opcionais `target_buy`/`target_sell`, além de botão de 1 clique em `DirectOracle.tsx`) e a **Calculadora de High Alch** (`GET /api/alch?q=...&nature=...`). `market.py` calcula o imposto de 2 % do GE (isento `< 50 GP`, teto `5.000.000 GP`), margem líquida, alertas de compra/venda, lucro por lançamento, ROI %, lucro por limite de 4 h e GP/h a **1.200 lançamentos/h** com o preço observado de Nature rune ou valor manual (`1..10000`). `GET /api/watchlist` não consulta o provedor de preços, exceto com `?refresh=1`.
+
+Em **Habilidades & Runs**, `SessionProgressCard.tsx` e `session_tracker.py` acompanham em RAM (sem leituras de disco) tempo decorrido, XP ganha, XP/h, níveis ganhos, delta líquido de GP (moedas + platinum tokens), Quest Points, deltas por habilidade e abates de chefes (até 12) a partir de `StateMonitor.snapshot()`, reiniciando automaticamente ao trocar `state_file` ou manualmente via `POST /api/session/reset` (inclusive durante o chat). A interface usa `<details>` nativo, zero `style=` inline, zero tags `<img>`, CSP estrita e versão `0.13.0` alinhada em `pyproject.toml` e `frontend/package.json`.
 
 ### Planejador de metas em RAM e code-splitting do Vite (0.12.0)
 
@@ -619,12 +631,15 @@ osrs-gpt-companion/
 ├── state_monitor.py     # Cache do JSON e eventos de arquivos
 ├── memory_db.py         # Memória persistente SQLite FTS5
 ├── goals.py             # Avaliação de metas em RAM (8 presets e 23 habilidades)
+├── market.py            # Imposto GE (2 %), High Alch e avaliação de watchlist
+├── session_tracker.py   # Progresso de sessão em RAM (XP/h, GP, QP e KC)
 ├── tools.py             # Esquemas e execução das sete ferramentas
 ├── wiki_client.py       # Preços, busca e cache do catálogo
 ├── osrs_reader.py       # Leitor anterior mantido por compatibilidade
 ├── test_agent.py        # Testes do agente e do monitor
 ├── test_queries.py      # Filtros, limites, rotas e busca FTS5
 ├── test_goals.py        # Testes do planejador de metas
+├── test_market_session.py # Testes de watchlist GE, High Alch e sessão em RAM
 ├── test_wiki_client.py  # APIs simuladas, cache e User-Agent
 ├── test_companion.py    # Testes de autenticação e compatibilidade
 ├── examples/
@@ -643,7 +658,7 @@ osrs-gpt-companion/
 | `.auth/host.json` | Identificador persistente da instalação. |
 | `.auth/profile.dpapi` | Credenciais criptografadas para o usuário atual do Windows. |
 | `.auth/settings.json` | Último caminho de estado válido, `recent_state_files` (até 10 caminhos `.json`), modelo e idioma (`es`, `en`, `pt-BR`); gravação atômica. |
-| `memories.sqlite3` | Metas, preferências, metas salvas do planejador (até 50) e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
+| `memories.sqlite3` | Metas, preferências, metas salvas do planejador (até 50), `ge_watchlist` (até 20 itens) e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
 | Cache do catálogo | Mapping de itens da OSRS Wiki em RAM; expira após seis horas. |
 | `<nome_do_personagem>.json` | Dados exportados pelo Character Snapshot na pasta escolhida. |
 
@@ -676,9 +691,9 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa 23 testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 26 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 115 testes; a verificação do
+quando Node está disponível. A suíte Python tem 123 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual

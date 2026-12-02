@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "osrs-gpt-companion"
-version = "0.12.0"
+version = "0.13.0"
 description = "Local OSRS agent with Character Snapshot, SQLite memory and an OSRS-style interface"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,7 +22,7 @@ osrs-companion = "main:main"
 osrs-companion-ui = "main:run_ui"
 
 [tool.setuptools]
-py-modules = ["auth", "main", "inference", "state_monitor", "memory_db", "wiki_client", "tools", "osrs_reader", "web_app", "launcher", "goals"]
+py-modules = ["auth", "main", "inference", "state_monitor", "memory_db", "wiki_client", "tools", "osrs_reader", "web_app", "launcher", "goals", "market", "session_tracker"]
 packages = ["ui", "frontend"]
 
 [tool.setuptools.package-data]

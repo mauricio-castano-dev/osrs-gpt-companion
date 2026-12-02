@@ -52,6 +52,70 @@ class WebTests(unittest.TestCase):
         return self.http.post(self.base + path, json=data,
                               headers={'X-CSRF-Token': self.server.app.csrf, **headers}, timeout=5)
 
+    def test_watchlist_lifecycle_and_explicit_refresh(self):
+        path = '/api/watchlist'
+        self.assertEqual(self.http.get(self.base + path, timeout=5).json()['items'], [])
+        data = {'item_name': 'Example item', 'target_buy': 9, 'target_sell': 10}
+        self.assertEqual(self.post(path, data, **{'X-CSRF-Token': 'bad'}).status_code, 403)
+        with self.server.app.lock:
+            self.assertEqual(self.post(path, data).status_code, 409)
+            self.assertEqual(self.post(path + '/delete', {'id': 1}).status_code, 409)
+        for invalid in ({**data, 'target_buy': True}, {**data, 'target_sell': 2_147_483_648},
+                        {**data, 'extra': 1}, {'item_name': ''}):
+            self.assertEqual(self.post(path, invalid).status_code, 400)
+        saved = self.post(path, data).json()
+        self.assertTrue(saved['saved'])
+        self.assertTrue(self.post(path, {'item_name': 'EXAMPLE ITEM'}).json()['duplicate'])
+        self.assertIsNone(saved['items'][0]['high'])
+        self.ge.assert_not_called()
+        self.assertEqual(self.http.get(self.base + path + '?refresh=no', timeout=5).status_code, 400)
+        refreshed = self.http.get(self.base + path + '?refresh=1', timeout=5).json()
+        self.assertTrue(refreshed['items'][0]['buy_alert'])
+        self.assertTrue(refreshed['items'][0]['sell_alert'])
+        self.assertEqual(self.ge.call_count, 2)
+        self.ge.side_effect = web_app.WikiError('private provider detail')
+        failed = self.http.get(self.base + path + '?refresh=true', timeout=5)
+        self.assertEqual(failed.status_code, 502)
+        self.assertNotIn('private provider detail', failed.text)
+        self.assertEqual(self.post(path + '/delete', {'id': True}).status_code, 400)
+        self.assertTrue(self.post(path + '/delete', {'id': saved['id']}).json()['deleted'])
+        saved = self.post(path, data).json()
+        removed = self.http.delete(self.base + path + '/delete', json={'id': saved['id']},
+                                   headers={'X-CSRF-Token': self.server.app.csrf}, timeout=5)
+        self.assertEqual(removed.json()['items'], [])
+        self.assertTrue(removed.json()['deleted'])
+        self.answer.assert_not_called()
+
+    def test_alch_validates_nature_and_uses_override(self):
+        path = self.base + '/api/alch'
+        for query in ('', '?q=Example&nature=0', '?q=Example&nature=10001',
+                      '?q=Example&nature=%EF%BC%91', '?q=Example&nature=1.0'):
+            self.assertEqual(self.http.get(path + query, timeout=5).status_code, 400)
+        self.ge.assert_not_called()
+        self.ge.return_value = {'matches': [{'name': 'Example', 'high': 100, 'highalch': 200}]}
+        result = self.http.get(path, params={'q': ' Example ', 'nature': '50'}, timeout=5).json()
+        self.assertEqual(result['nature_rune_source'], 'override')
+        self.assertEqual(result['matches'][0]['profit_per_cast'], 50)
+        self.ge.assert_called_once_with('Example')
+        self.answer.assert_not_called()
+
+    def test_session_tracks_cached_progress_and_resets_during_chat(self):
+        path = '/api/session'
+        baseline = self.http.get(self.base + path, timeout=5).json()
+        self.assertTrue(baseline['available'])
+        self.assertEqual(baseline['total_xp_gained'], 0)
+        with self.monitor._lock:
+            self.monitor._state['skills']['ATTACK']['xp'] += 500
+        self.assertEqual(self.http.get(self.base + path, timeout=5).json()['total_xp_gained'], 500)
+        self.assertEqual(self.post(path + '/reset', {'extra': 1}).status_code, 400)
+        self.assertEqual(self.post(path + '/reset', {}, **{'X-CSRF-Token': 'bad'}).status_code, 403)
+        with self.server.app.lock:
+            reset = self.post(path + '/reset', {})
+            self.assertEqual(reset.status_code, 200)
+            self.assertEqual(reset.json()['total_xp_gained'], 0)
+        self.assertEqual(self.http.get(self.base + path, timeout=5).json()['total_xp_gained'], 0)
+        self.answer.assert_not_called()
+
     def test_character_discovery_selection_and_persistence_failure(self):
         app = self.server.app
         root = Path(self.temp.name)

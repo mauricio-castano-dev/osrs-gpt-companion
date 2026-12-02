@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@/hooks/useQuery";
 import type { GE, Wiki } from "@/types/osrs";
 import { number, relative } from "@/lib/format";
-export function DirectOracle() {
+export function DirectOracle({ onWatchItem }: { onWatchItem?: (itemName: string) => void } = {}) {
   const language = useLanguage();
   const [text, setText] = useState(""),
     [mode, setMode] = useState("ge"),
@@ -95,6 +95,11 @@ export function DirectOracle() {
                 <small>
                   {t(language, "geTime", { buy: stamp(item.highTime), sell: stamp(item.lowTime) })}
                 </small>
+                {onWatchItem && (
+                  <Button size="sm" variant="secondary" onClick={() => onWatchItem(item.name)}>
+                    {t(language, "watchlistWatchButton")}
+                  </Button>
+                )}
               </article>
             ))}
             {!!data.matches.length && (

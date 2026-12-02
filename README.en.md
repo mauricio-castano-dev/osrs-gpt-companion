@@ -299,6 +299,12 @@ external CORS. Do not expose this desktop interface through port forwarding.
 | `POST /api/conversations` | Create a new persistent conversation thread, with CSRF. |
 | `POST /api/conversations/select` | Switch the active thread (`{ "id": 1 }`) and reload its RAM context. |
 | `POST` / `DELETE /api/conversations/delete` | Delete a thread and cascade-delete its messages (`{ "id": 1 }`), with CSRF. |
+| `GET /api/session` | In-RAM session progress summary (elapsed time, XP/h, levels, GP, QP, and KC); no inference. |
+| `POST /api/session/reset` | Reset the in-RAM session baseline (`{}`), with CSRF; works even while chat is busy. |
+| `GET /api/watchlist` | List up to 20 items in `ge_watchlist` with zero network calls; `?refresh=1` fetches prices, 2% GE tax, net margin, High Alch profit, and alerts. |
+| `POST /api/watchlist` | Save `{ "item_name": "...", "target_buy": ..., "target_sell": ... }`, with CSRF and `409` lock. |
+| `POST` / `DELETE /api/watchlist/delete` | Remove a watched item (`{ "id": 1 }`), with CSRF and `409` lock. |
+| `GET /api/alch?q=...` | Calculate High Alch profit/cast, ROI %, 4h limit profit, and GP/h (1,200 casts/h), with optional `&nature=...`; no model call. |
 | `GET /api/goals` | Evaluate saved goals in RAM against the active snapshot (8 presets and 23 skills); no inference. |
 | `POST /api/goals` | Save a `preset` or `skill` goal (max 50) in `memories.sqlite3`, with CSRF and `409` lock. |
 | `POST` / `DELETE /api/goals/delete` | Delete a saved goal (`{ "id": 1 }`), with CSRF and `409` lock. |
@@ -449,6 +455,12 @@ when available; missing values appear as «—». They are not guaranteed offers
 Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wiki
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
+
+### GE Watchlist, High Alch calculator, and session tracker (0.13.0)
+
+Under **Equipo & Progreso**, `MarketPanel.tsx` combines two local 0-token tools: **GE Watchlist** (`ge_watchlist` in `memories.sqlite3`, capped at **20 items** with case-insensitive uniqueness and optional `target_buy`/`target_sell` alerts, plus a 1-click Watch button on `DirectOracle.tsx` GE results) and the **High Alch Calculator** (`GET /api/alch?q=...&nature=...`). `market.py` computes the 2% GE tax (exempt `< 50 GP`, capped at `5,000,000 GP`), net margin, buy/sell target alerts, profit per cast, ROI %, 4h GE limit profit, and GP/h at **1,200 casts/h** using either the observed Nature rune price or a manual override (`1..10000`). `GET /api/watchlist` makes zero price-provider calls unless `?refresh=1` is passed.
+
+Under **Habilidades & Runs**, `SessionProgressCard.tsx` and `session_tracker.py` track elapsed time, XP gained, XP/h, levels gained, net GP delta (coins + platinum tokens), Quest Points, per-skill XP deltas, and boss KC deltas (up to 12) purely in RAM from `StateMonitor.snapshot()` with zero disk IO—automatically resetting on `state_file` switch or manually via `POST /api/session/reset` (even while chat is busy). Both panels use native `<details>` with zero inline `style=`, zero `<img>` tags, strict CSP, and `0.13.0` version alignment across `pyproject.toml` and `frontend/package.json`.
 
 ### In-RAM Goal Planner and Vite code-splitting (0.12.0)
 
@@ -609,12 +621,15 @@ osrs-gpt-companion/
 ├── state_monitor.py     # JSON cache and file events
 ├── memory_db.py         # Persistent SQLite FTS5 memory
 ├── goals.py             # In-RAM goal evaluation (8 presets and 23 skills)
+├── market.py            # 2% GE tax, High Alch, and watchlist evaluation
+├── session_tracker.py   # In-RAM session tracking (XP/h, GP, QP, and KC)
 ├── tools.py             # Schemas and dispatch for seven tools
 ├── wiki_client.py       # Prices, search, and item catalog cache
 ├── osrs_reader.py       # Previous reader retained for compatibility
 ├── test_agent.py        # Agent and monitor tests
 ├── test_queries.py      # Filters, limits, routing, and FTS5 search
 ├── test_goals.py        # Goal planner unit tests
+├── test_market_session.py # GE watchlist, High Alch, and session tracker tests
 ├── test_wiki_client.py  # Mocked APIs, cache, and User-Agent
 ├── test_companion.py    # Authentication and compatibility tests
 ├── examples/
@@ -633,7 +648,7 @@ osrs-gpt-companion/
 | `.auth/host.json` | Persistent installation identifier. |
 | `.auth/profile.dpapi` | Credentials encrypted for the current Windows user. |
 | `.auth/settings.json` | Last valid state path, `recent_state_files` (up to 10 `.json` paths), model, and language (`es`, `en`, `pt-BR`); written atomically. |
-| `memories.sqlite3` | Persistent goals, preferences, saved goal planner entries (up to 50), and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
+| `memories.sqlite3` | Persistent goals, preferences, saved goal planner entries (up to 50), `ge_watchlist` (up to 20 items), and web UI chat threads (up to 60 messages per thread); **not encrypted**. |
 | Item catalog cache | OSRS Wiki mapping in RAM, expiring after six hours. |
 | `<character_name>.json` | Character Snapshot data in the folder you selected. |
 
@@ -665,9 +680,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 23 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 26 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 115 tests; its bundle check requires running
+is available. The Python suite has 123 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope
