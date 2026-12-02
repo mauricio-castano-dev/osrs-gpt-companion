@@ -19,13 +19,15 @@ import { DirectOracle } from "@/features/oracle/DirectOracle";
 import { MarketPanel } from "@/features/oracle/MarketPanel";
 import { GearAndSlayer } from "@/features/progress/GearAndSlayer";
 import { NotesSheet } from "@/features/notes/NotesSheet";
+import { BackupPanel } from "@/features/notes/BackupPanel";
 import { ChatView } from "@/features/chat/ChatView";
 function Shell() {
-  const { language, ask } = useApp();
+  const { language, ask, refreshAfterImport } = useApp();
   const [view, navigate] = useState<Section>("chat"),
     [bank, setBank] = useState(false),
     [noteCount, setNoteCount] = useState(0);
   const [watchlistRevision, setWatchlistRevision] = useState(0);
+  const [backupRevision, setBackupRevision] = useState(0);
   const [watchNotice, setWatchNotice] = useState<TranslationKey | null>(null);
   const [watchError, setWatchError] = useState("");
   async function watchItem(name: string) {
@@ -89,7 +91,7 @@ function Shell() {
                 <ProgressExplorer />
               </div>
               <div className="goals-feature">
-                <GoalsPlanner onAskRoute={(prompt) => { void ask(prompt); navigate("chat"); }} />
+                <GoalsPlanner refreshKey={backupRevision} onAskRoute={(prompt) => { void ask(prompt); navigate("chat"); }} />
               </div>
               <div className="oracle-feature">
                 <DirectOracle onWatchItem={watchItem} />
@@ -98,7 +100,7 @@ function Shell() {
                 )}
               </div>
               <div className="market-feature">
-                <MarketPanel watchlistRevision={watchlistRevision} />
+                <MarketPanel watchlistRevision={watchlistRevision + backupRevision} />
               </div>
               <GearAndSlayer />
             </TabsContent>
@@ -109,6 +111,10 @@ function Shell() {
               hidden={panel !== "memory"}
             >
               <NotesSheet onCount={setNoteCount} />
+              <BackupPanel onImported={() => {
+                setBackupRevision((n) => n + 1);
+                void refreshAfterImport();
+              }} />
             </TabsContent>
           </Tabs>
         </aside>

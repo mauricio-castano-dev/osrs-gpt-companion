@@ -3,6 +3,7 @@ import json
 import os
 import sqlite3
 import sys
+import threading
 import webbrowser
 from pathlib import Path
 import requests
@@ -34,6 +35,8 @@ def print_freshness(monitor):
     print('\033[90m' + text + '\033[0m' if supports_ansi() else text)
 
 
+_SETTINGS_LOCK = threading.Lock()
+SUPPORTED_WINDOW_MODES = ('compact', 'wide')
 SUPPORTED_LANGUAGES = ('es', 'en', 'pt-BR')
 
 
@@ -94,6 +97,10 @@ def load_settings():
             path = Path(state_file).expanduser()
             if path.is_file():
                 settings['state_file'] = str(path.resolve())
+        if isinstance(data.get('window_always_on_top'), bool):
+            settings['window_always_on_top'] = data['window_always_on_top']
+        if data.get('window_mode') in SUPPORTED_WINDOW_MODES:
+            settings['window_mode'] = data['window_mode']
         recent = _recent_snapshots(data.get('recent_state_files'))
         if recent:
             settings['recent_state_files'] = recent
@@ -102,25 +109,35 @@ def load_settings():
         return {}
 
 
-def save_settings(*, state_file=None, model=None, language=None, recent_state_files=None):
+def save_settings(*, state_file=None, model=None, language=None, recent_state_files=None,
+                  window_always_on_top=None, window_mode=None):
     """El llamador valida el JSON con el monitor y el modelo contra el catalogo."""
-    settings = load_settings()
-    if state_file is not None:
-        path = Path(state_file).expanduser().resolve()
-        if not path.is_file():
-            raise ValueError('El archivo de estado no existe.')
-        settings['state_file'] = str(path)
-    if model is not None:
-        if not isinstance(model, str) or not model.strip() or len(model) > 200 or any(ord(c) < 32 for c in model):
-            raise ValueError('Modelo invalido.')
-        settings['model'] = model
-    if language is not None:
-        if language not in SUPPORTED_LANGUAGES:
-            raise ValueError('Idioma invalido.')
-        settings['language'] = language
-    if recent_state_files is not None:
-        settings['recent_state_files'] = _recent_snapshots(recent_state_files, strict=True)
-    atomic_write(AUTH_DIR / 'settings.json', json.dumps(settings, ensure_ascii=False).encode('utf-8'))
+    with _SETTINGS_LOCK:
+        settings = load_settings()
+        if state_file is not None:
+            path = Path(state_file).expanduser().resolve()
+            if not path.is_file():
+                raise ValueError('El archivo de estado no existe.')
+            settings['state_file'] = str(path)
+        if model is not None:
+            if not isinstance(model, str) or not model.strip() or len(model) > 200 or any(ord(c) < 32 for c in model):
+                raise ValueError('Modelo invalido.')
+            settings['model'] = model
+        if language is not None:
+            if language not in SUPPORTED_LANGUAGES:
+                raise ValueError('Idioma invalido.')
+            settings['language'] = language
+        if recent_state_files is not None:
+            settings['recent_state_files'] = _recent_snapshots(recent_state_files, strict=True)
+        if window_always_on_top is not None:
+            if not isinstance(window_always_on_top, bool):
+                raise ValueError('always_on_top invalido.')
+            settings['window_always_on_top'] = window_always_on_top
+        if window_mode is not None:
+            if window_mode not in SUPPORTED_WINDOW_MODES:
+                raise ValueError('Modo de ventana invalido.')
+            settings['window_mode'] = window_mode
+        atomic_write(AUTH_DIR / 'settings.json', json.dumps(settings, ensure_ascii=False).encode('utf-8'))
 
 
 def print_local_state(monitor):

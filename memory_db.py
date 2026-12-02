@@ -200,12 +200,7 @@ def load_thread_messages(thread_id, limit=60):
         ]
 
 
-def append_chat_exchange(thread_id, user_content, assistant_content, tools_used=None,
-                         metrics=None, last_updated=None):
-    _integer(thread_id)
-    user_content = _text(user_content, 8000)
-    if not isinstance(assistant_content, str) or not assistant_content.strip() or chr(0) in assistant_content:
-        raise ValueError('Respuesta inválida.')
+def _validate_message_metadata(tools_used, metrics, last_updated):
     if tools_used is not None and (not isinstance(tools_used, list) or any(
         not isinstance(tool, dict) or set(tool) != {'name', 'ok'}
         or not isinstance(tool['name'], str) or not isinstance(tool['ok'], bool)
@@ -220,6 +215,15 @@ def append_chat_exchange(thread_id, user_content, assistant_content, tools_used=
         raise ValueError('Métricas inválidas.')
     if last_updated is not None:
         _text(last_updated, 128)
+
+
+def append_chat_exchange(thread_id, user_content, assistant_content, tools_used=None,
+                         metrics=None, last_updated=None):
+    _integer(thread_id)
+    user_content = _text(user_content, 8000)
+    if not isinstance(assistant_content, str) or not assistant_content.strip() or chr(0) in assistant_content:
+        raise ValueError('Respuesta inválida.')
+    _validate_message_metadata(tools_used, metrics, last_updated)
     with closing(_connect()) as connection, connection:
         connection.execute('BEGIN IMMEDIATE')
         thread = _thread(connection, thread_id)
@@ -338,3 +342,165 @@ def delete_watchlist_item(item_id):
     with closing(_connect()) as connection, connection:
         cursor = connection.execute('DELETE FROM ge_watchlist WHERE id = ?', (item_id,))
         return {'deleted': cursor.rowcount > 0, 'id': item_id}
+
+
+def export_backup():
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN')
+        threads = connection.execute(
+            'SELECT id, title, created_at, updated_at FROM chat_threads ORDER BY updated_at DESC, id DESC LIMIT 30'
+        )
+        conversations = []
+        for row in threads:
+            thread = dict(row)
+            thread_id = thread.pop('id')
+            messages = connection.execute(
+                'SELECT role, content, tools_json, metrics_json, last_updated, created_at '
+                'FROM chat_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 60', (thread_id,)
+            ).fetchall()
+            thread['messages'] = [
+                {'role': msg['role'], 'content': msg['content'], 'created_at': msg['created_at'],
+                 'lastUpdated': msg['last_updated'], 'tools_used': json.loads(msg['tools_json'] or '[]'),
+                 'metrics': json.loads(msg['metrics_json'] or 'null')}
+                for msg in reversed(messages)
+            ]
+            conversations.append(thread)
+        return {
+            'schema_version': 1, 'exported_at': _now(), 'conversations': conversations,
+            'memories': [dict(row) for row in connection.execute(
+                'SELECT tema, contenido, created_at FROM memories ORDER BY rowid LIMIT 200')],
+            'goals': [dict(row) for row in connection.execute(
+                'SELECT kind, preset_key, skill_name, target_level, created_at FROM goals ORDER BY id LIMIT 50')],
+            'watchlist': [dict(row) for row in connection.execute(
+                'SELECT item_name, target_buy, target_sell, created_at FROM ge_watchlist ORDER BY id LIMIT 20')],
+        }
+
+
+def _backup_fields(item, allowed):
+    if not isinstance(item, dict) or set(item) - allowed:
+        raise ValueError('Campos de copia de seguridad invalidos.')
+
+
+def _backup_list(items, limit):
+    if not isinstance(items, list) or len(items) > limit:
+        raise ValueError('Seccion de copia de seguridad invalida.')
+    return items
+
+
+def _backup_timestamp(value, default=None):
+    if value is None:
+        return default
+    if not isinstance(value, str) or len(value) > 64 or chr(0) in value:
+        raise ValueError('Fecha de copia de seguridad invalida.')
+    return value
+
+
+def _validate_backup(payload):
+    from goals import PRESETS_BY_KEY, normalize_skill_name
+
+    caps = {'memories': 200, 'conversations': 30, 'goals': 50, 'watchlist': 20}
+    _backup_fields(payload, {*caps, 'schema_version', 'exported_at'})
+    if type(payload.get('schema_version')) is not int or payload['schema_version'] != 1:
+        raise ValueError('Version de copia de seguridad invalida.')
+    _backup_timestamp(payload.get('exported_at'))
+    sections = {key: [] for key in caps}
+    now = _now()
+    for key, limit in caps.items():
+        for item in _backup_list(payload.get(key, []), limit):
+            if key == 'memories':
+                _backup_fields(item, {'tema', 'contenido', 'created_at'})
+                fields = (_text(item.get('tema'), 200), _text(item.get('contenido'), 8000))
+            elif key == 'conversations':
+                _backup_fields(item, {'title', 'messages', 'created_at', 'updated_at'})
+                title = _text(item.get('title'), 120)
+                messages = []
+                for msg in _backup_list(item.get('messages'), 60):
+                    _backup_fields(msg, {'role', 'content', 'tools_used', 'metrics', 'lastUpdated', 'created_at'})
+                    role = msg.get('role')
+                    if role not in ('user', 'assistant'):
+                        raise ValueError('Rol de mensaje invalido.')
+                    tools, metrics, updated = msg.get('tools_used'), msg.get('metrics'), msg.get('lastUpdated')
+                    _validate_message_metadata(tools, metrics, updated)
+                    messages.append((role, _text(msg.get('content'), 8000), json.dumps(tools or []),
+                                     json.dumps(metrics), updated, _backup_timestamp(msg.get('created_at'), now)))
+                fields = (title, messages, _backup_timestamp(item.get('updated_at'), now))
+            elif key == 'goals':
+                _backup_fields(item, {'kind', 'preset_key', 'skill_name', 'target_level', 'created_at'})
+                kind, preset = item.get('kind'), item.get('preset_key')
+                skill, level = item.get('skill_name'), item.get('target_level')
+                if kind == 'preset' and isinstance(preset, str) and preset in PRESETS_BY_KEY:
+                    if skill is not None or level is not None:
+                        raise ValueError('Meta predefinida invalida.')
+                elif kind == 'skill' and preset is None:
+                    skill = normalize_skill_name(skill)
+                    if skill is None or type(level) is not int or not 2 <= level <= 99:
+                        raise ValueError('Meta de habilidad invalida.')
+                else:
+                    raise ValueError('Meta invalida.')
+                fields = (kind, preset, skill, level)
+            else:
+                _backup_fields(item, {'item_name', 'target_buy', 'target_sell', 'created_at'})
+                buy, sell = item.get('target_buy'), item.get('target_sell')
+                for target in (buy, sell):
+                    if target is not None:
+                        _integer(target, 2_147_483_647)
+                fields = (_text(item.get('item_name'), 100), buy, sell)
+            sections[key].append((*fields, _backup_timestamp(item.get('created_at'), now)))
+    # JSON can carry escaped lone surrogates, which SQLite cannot store as UTF-8.
+    json.dumps(sections, ensure_ascii=False).encode('utf-8')
+    return sections
+
+
+def _conversation_signatures(connection):
+    threads = {}
+    rows = connection.execute(
+        'SELECT t.id, t.title, m.role, m.content FROM chat_threads t '
+        'LEFT JOIN chat_messages m ON m.thread_id = t.id ORDER BY t.id, m.id'
+    )
+    for row in rows:
+        _, messages = threads.setdefault(row['id'], (row['title'].strip(), []))
+        if row['role'] is not None:
+            messages.append((row['role'], row['content'].strip()))
+    return {(title, tuple(messages)) for title, messages in threads.values()}
+
+
+def import_backup(payload):
+    sections = _validate_backup(payload)
+    imported = dict.fromkeys(sections, 0)
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        for record in sections['memories']:
+            if connection.execute('SELECT 1 FROM memories WHERE tema = ? AND contenido = ?', record[:2]).fetchone():
+                continue
+            connection.execute('INSERT INTO memories(tema, contenido, created_at) VALUES (?, ?, ?)', record)
+            imported['memories'] += 1
+        signatures = _conversation_signatures(connection) if sections['conversations'] else set()
+        for title, messages, updated, created in sections['conversations']:
+            signature = (title, tuple(message[:2] for message in messages))
+            if signature in signatures:
+                continue
+            cursor = connection.execute(
+                'INSERT INTO chat_threads(title, created_at, updated_at) VALUES (?, ?, ?)', (title, created, updated))
+            connection.executemany(
+                'INSERT INTO chat_messages(thread_id, role, content, tools_json, metrics_json, last_updated, created_at) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?)', ((cursor.lastrowid, *msg) for msg in messages))
+            signatures.add(signature)
+            imported['conversations'] += 1
+        count = connection.execute('SELECT count(*) FROM goals').fetchone()[0]
+        for record in sections['goals']:
+            if count + imported['goals'] >= 50:
+                break
+            cursor = connection.execute(
+                'INSERT INTO goals(kind, preset_key, skill_name, target_level, created_at) '
+                'VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', record)
+            imported['goals'] += cursor.rowcount
+        count = connection.execute('SELECT count(*) FROM ge_watchlist').fetchone()[0]
+        for record in sections['watchlist']:
+            if count + imported['watchlist'] >= 20:
+                break
+            cursor = connection.execute(
+                'INSERT INTO ge_watchlist(item_name, target_buy, target_sell, created_at) '
+                'VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', record)
+            imported['watchlist'] += cursor.rowcount
+    return {'ok': True, 'imported': imported,
+            'skipped': {key: len(rows) - imported[key] for key, rows in sections.items()}}

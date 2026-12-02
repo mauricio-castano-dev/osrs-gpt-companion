@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.14.0 — 2026-12-02
+
+- **Persistencia de preferencias de ventana nativa:** `window_always_on_top` y `window_mode` (`compact`/`wide`) guardados de forma atómica en `.auth/settings.json` (`main.py`, serializado con `_SETTINGS_LOCK`, ignorando valores corruptos), restaurados al abrir `pywebview` en `serve()` y con reversión automática ante `OSError` en `POST /api/window` (manteniéndose disponible durante el chat).
+- **Copia de seguridad local JSON (`schema_version: 1`):** `export_backup` e `import_backup` en `memory_db.py`, endpoints `GET /api/backup/export` y `POST /api/backup/import` (hasta 512 KiB con CSRF, bloqueo `409` durante el chat y drenaje acotado de cuerpo en `413` mediante `Handler.discard_request_body` para evitar `RST` en Windows). Importación atómica en `BEGIN IMMEDIATE`, validación estricta, omisión de duplicados y respeto de topes (50 metas / 20 GE), sin exportar credenciales, tokens, ajustes ni rutas. Panel `BackupPanel.tsx` en `es`/`en`/`pt-BR` con validación local de tamaño/JSON, `<details>` nativo (cero `style=`, cero `<img>`) y refresco automático tras importar.
+- Versión `0.14.0` alineada en `pyproject.toml` y `frontend/package.json`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **128 pruebas Python**, **28 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.13.0 — 2026-12-02
 
 - **Seguimiento GE** persistente en SQLite (`ge_watchlist` en `memory_db.py`, índice único insensible a mayúsculas, comprobación de duplicados `BEGIN IMMEDIATE`, límite de 20 objetos y objetivos opcionales `target_buy`/`target_sell`), módulo `market.py` (impuesto GE del 2 % desde 50 GP con tope de 5 M GP, margen neto, beneficio de High Alch, alertas de compra/venta y cero consultas al proveedor con `refresh=0`), endpoints `GET /api/watchlist[?refresh=1]`, `POST /api/watchlist`, `POST`/`DELETE /api/watchlist/delete` (CSRF, `409` durante el chat, `WikiError` → `502`), panel `MarketPanel.tsx` y botón de 1 clic en `DirectOracle.tsx`.

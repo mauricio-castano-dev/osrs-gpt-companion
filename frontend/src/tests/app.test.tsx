@@ -374,6 +374,79 @@ describe("RuneScribe modular frontend", () => {
     expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/chat")).toBe(false);
   });
 
+  it("exports a local JSON backup without calling chat", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      if (path === "/api/backup/export") return { schema_version: 1, memories: [] } as never;
+      return fallback(path, body, signal);
+    });
+    const createObjectURL = vi.fn(() => "blob:backup");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
+    const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: "Notas" }));
+      fireEvent.click(screen.getByText("Copia de seguridad"));
+      fireEvent.click(await screen.findByRole("button", { name: "Exportar JSON" }));
+
+      await screen.findByText("Se inició la descarga de la copia de seguridad.");
+      expect(api).toHaveBeenCalledWith("/api/backup/export");
+      expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: "application/json" }));
+      expect((download.mock.instances[0] as HTMLAnchorElement).download).toMatch(/^runescribe-backup-\d{4}-\d{2}-\d{2}\.json$/);
+      await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:backup"));
+      expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/chat")).toBe(false);
+    } finally {
+      download.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("validates backup files locally and refreshes notes and conversations after import", async () => {
+    const fallback = vi.mocked(api).getMockImplementation()!;
+    const note = { tema: "Ruta de prueba", contenido: "Nota recuperada" };
+    const payload = { schema_version: 1, memories: [note] };
+    let imported = false;
+    vi.mocked(api).mockImplementation(async (path, body, signal) => {
+      if (path === "/api/backup/import") {
+        imported = true;
+        return {
+          ok: true,
+          imported: { memories: 1, conversations: 0, goals: 0, watchlist: 0 },
+          skipped: { memories: 1, conversations: 0, goals: 2, watchlist: 0 },
+        } as never;
+      }
+      if (path === "/api/memories" && imported) return { memories: [{ id: 1, ...note }] } as never;
+      return fallback(path, body, signal);
+    });
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Notas" }));
+    fireEvent.click(screen.getByText("Copia de seguridad"));
+    const input = screen.getByLabelText("Archivo JSON de copia de seguridad");
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Importar JSON" }).disabled).toBe(false);
+    });
+    const selectFile = (content: string) => {
+      const file = Object.assign(new File([content], "backup.json"), {
+        text: async () => content,
+      });
+      fireEvent.change(input, { target: { files: [file] } });
+    };
+    selectFile("{".repeat(524289));
+    await screen.findByText("El archivo supera el límite de 512 KiB.");
+    selectFile("{");
+    await screen.findByText("El archivo no contiene JSON válido.");
+    expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/backup/import")).toBe(false);
+
+    selectFile(JSON.stringify(payload));
+    await screen.findByText("Importados: 1 notas, 0 hilos, 0 metas, 0 GE (omitidos: 3).");
+    expect(api).toHaveBeenCalledWith("/api/backup/import", payload);
+    expect(api).toHaveBeenCalledWith("/api/conversations");
+    await screen.findByText(note.contenido);
+    expect(container.querySelector(".backup-panel")?.querySelector("img, [style]")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
   it("edits a saved note inline and displays its content as text", async () => {
     const fallback = vi.mocked(api).getMockImplementation()!;
     let note = { id: 1, tema: "Meta", contenido: "Quest Cape" };

@@ -304,6 +304,8 @@ interface de desktop por redirecionamento de portas.
 | `POST /api/conversations` | Cria uma nova conversa persistente, com CSRF. |
 | `POST /api/conversations/select` | Alterna para a conversa `{ "id": 1 }` e recarrega seu contexto em RAM. |
 | `POST` / `DELETE /api/conversations/delete` | Exclui uma conversa e suas mensagens em cascata (`{ "id": 1 }`), com CSRF. |
+| `GET /api/backup/export` | Exporta uma cópia JSON (`schema_version: 1`) de notas, conversas, metas e `ge_watchlist`, sem credenciais nem caminhos; sem inferência. |
+| `POST /api/backup/import` | Importa uma cópia JSON de até 512 KiB em transação atômica ignorando duplicatas, com CSRF e bloqueio `409`. |
 | `GET /api/session` | Resumo de progresso da sessão em RAM (tempo, XP/h, níveis, GP, QP e KC); sem inferência. |
 | `POST /api/session/reset` | Reinicia a linha de base da sessão em RAM (`{}`), com CSRF; funciona durante o chat. |
 | `GET /api/watchlist` | Lista até 20 itens em `ge_watchlist` sem rede; com `?refresh=1` consulta preços, imposto GE de 2 %, margem, High Alch e alertas. |
@@ -465,6 +467,12 @@ A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
 
+### Persistência de janela nativa e cópias de segurança JSON (0.14.0)
+
+`main.py` e `web_app.py` salvam de forma atômica `window_always_on_top` e `window_mode` (`compact`/`wide`) em `.auth/settings.json` (ignorando valores corrompidos). Ao abrir a janela `pywebview` em `serve()`, o tamanho e o estado de fixação são restaurados automaticamente; `POST /api/window` continua disponível durante o chat e reverte em caso de `OSError`.
+
+Em **Memorias**, `BackupPanel.tsx` (`<details>` nativo, zero `style=` inline, zero tags `<img>`) exporta (`GET /api/backup/export`) e importa (`POST /api/backup/import`, limite de 512 KiB com drenagem limitada em `413`, CSRF e bloqueio `409`) uma cópia JSON `schema_version: 1` com notas, conversas, metas e `ge_watchlist`, validada antes da gravação em transação atômica no `memory_db.py`, ignorando duplicatas e respeitando os limites de 50 metas e 20 itens no GE. Credenciais, tokens e caminhos locais nunca são exportados. Versão `0.14.0` alinhada em `pyproject.toml` e `frontend/package.json`.
+
 ### Monitoramento GE, calculadora de High Alch e progresso da sessão (0.13.0)
 
 Em **Equipo & Progreso**, `MarketPanel.tsx` reúne duas ferramentas locais sem chamadas ao modelo: **Monitoramento GE** (`ge_watchlist` em `memories.sqlite3`, até **20 itens** com unicidade sem distinção de maiúsculas e alertas opcionais `target_buy`/`target_sell`, além de botão de 1 clique em `DirectOracle.tsx`) e a **Calculadora de High Alch** (`GET /api/alch?q=...&nature=...`). `market.py` calcula o imposto de 2 % do GE (isento `< 50 GP`, teto `5.000.000 GP`), margem líquida, alertas de compra/venda, lucro por lançamento, ROI %, lucro por limite de 4 h e GP/h a **1.200 lançamentos/h** com o preço observado de Nature rune ou valor manual (`1..10000`). `GET /api/watchlist` não consulta o provedor de preços, exceto com `?refresh=1`.
@@ -539,7 +547,7 @@ A janela inicia em **440×860**, permite redimensionamento e tem mínimo de
 360×580. **Pin** a mantém sempre visível ao lado do RuneLite. O menu alterna
 entre **Vista Sidekick móvil (440px)** e **Vista Escritorio (1180px)**, ambas
 com altura de 860. Os controles funcionam durante o chat e não invocam o modelo.
-Pin e visualização duram apenas a sessão; as dimensões informadas correspondem
+Pin e modo de visualização são salvos em `.auth/settings.json` (`window_always_on_top` e `window_mode`); as dimensões informadas correspondem
 à visualização escolhida, não ao redimensionamento manual.
 
 `osrs-companion --browser` força o navegador externo. Se pywebview ou WebView2
@@ -640,6 +648,7 @@ osrs-gpt-companion/
 ├── test_queries.py      # Filtros, limites, rotas e busca FTS5
 ├── test_goals.py        # Testes do planejador de metas
 ├── test_market_session.py # Testes de watchlist GE, High Alch e sessão em RAM
+├── test_backup_window.py # Testes de persistência de janela e cópias JSON
 ├── test_wiki_client.py  # APIs simuladas, cache e User-Agent
 ├── test_companion.py    # Testes de autenticação e compatibilidade
 ├── examples/
@@ -657,7 +666,7 @@ osrs-gpt-companion/
 | --- | --- |
 | `.auth/host.json` | Identificador persistente da instalação. |
 | `.auth/profile.dpapi` | Credenciais criptografadas para o usuário atual do Windows. |
-| `.auth/settings.json` | Último caminho de estado válido, `recent_state_files` (até 10 caminhos `.json`), modelo e idioma (`es`, `en`, `pt-BR`); gravação atômica. |
+| `.auth/settings.json` | Último caminho de estado válido, `recent_state_files` (até 10 caminhos `.json`), modelo, idioma (`es`, `en`, `pt-BR`), `window_always_on_top` e `window_mode`; gravação atômica. |
 | `memories.sqlite3` | Metas, preferências, metas salvas do planejador (até 50), `ge_watchlist` (até 20 itens) e conversas da interface web (até 60 mensagens por fio); **sem criptografia**. |
 | Cache do catálogo | Mapping de itens da OSRS Wiki em RAM; expira após seis horas. |
 | `<nome_do_personagem>.json` | Dados exportados pelo Character Snapshot na pasta escolhida. |
@@ -691,9 +700,9 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa 26 testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 28 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 123 testes; a verificação do
+quando Node está disponível. A suíte Python tem 128 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual

@@ -29,7 +29,7 @@ class WebTests(unittest.TestCase):
         self.wiki = Mock(return_value={'ok': True, 'extract': 'Example extract', 'results': []})
         self.server = web_app.create_server(self.monitor, 'test-model', 0, answer_fn=self.answer,
                                             models_fn=self.models, save_settings_fn=self.save_settings,
-                                            ge_fn=self.ge, wiki_fn=self.wiki)
+                                            ge_fn=self.ge, wiki_fn=self.wiki, load_settings_fn=lambda: {})
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.http = requests.Session()
@@ -51,6 +51,43 @@ class WebTests(unittest.TestCase):
     def post(self, path, data, **headers):
         return self.http.post(self.base + path, json=data,
                               headers={'X-CSRF-Token': self.server.app.csrf, **headers}, timeout=5)
+
+    def test_window_hydration_persistence_and_rollback(self):
+        app = web_app.AppState(self.monitor, 'test-model', save_settings_fn=self.save_settings,
+                               load_settings_fn=lambda: {'window_always_on_top': True, 'window_mode': 'wide'})
+        self.assertEqual(app.window.state()['width'], 1180)
+        self.assertTrue(app.window.state()['always_on_top'])
+        self.server.app.window = app.window
+        self.assertEqual(self.post('/api/window', {'mode': 'compact'}).status_code, 200)
+        self.save_settings.assert_called_once_with(window_always_on_top=True, window_mode='compact')
+        self.save_settings.side_effect = OSError('private settings path')
+        result = self.post('/api/window', {'mode': 'wide', 'always_on_top': False})
+        self.assertEqual(result.status_code, 500)
+        self.assertNotIn('private settings path', result.text)
+        self.assertEqual(app.window.state()['mode'], 'compact')
+        self.assertTrue(app.window.state()['always_on_top'])
+
+    def test_local_backup_endpoints_validate_and_restore(self):
+        path = '/api/backup/import'
+        backup = {'schema_version': 1, 'memories': [{'tema': 'Example', 'contenido': 'Note'}],
+                  'conversations': [{'title': 'Example thread', 'messages': [
+                      {'role': 'user', 'content': 'Question'}, {'role': 'assistant', 'content': 'Answer'}]}]}
+        self.assertEqual(self.post(path, backup, **{'X-CSRF-Token': 'bad'}).status_code, 403)
+        self.assertEqual(self.post(path, backup, Origin='https://example.invalid').status_code, 403)
+        with self.server.app.lock:
+            self.assertEqual(self.post(path, backup).status_code, 409)
+        self.assertEqual(self.post(path, {'schema_version': False}).status_code, 400)
+        self.assertEqual(self.post(path, {'schema_version': 1, 'exported_at': 'x' * 524288}).status_code, 413)
+        padded = {'schema_version': 1, 'memories': [
+            {'tema': str(i), 'contenido': 'x' * 8000} for i in range(9)]}
+        self.assertEqual(self.post(path, padded).json()['imported']['memories'], 9)
+        imported = self.post(path, backup).json()
+        self.assertEqual(imported['imported']['conversations'], 1)
+        self.assertEqual(self.server.app.history[-1]['content'], 'Answer')
+        exported = self.http.get(self.base + '/api/backup/export', timeout=5).json()
+        self.assertEqual(exported['schema_version'], 1)
+        self.assertEqual(self.post(path, exported).json()['skipped']['memories'], 10)
+        self.answer.assert_not_called()
 
     def test_watchlist_lifecycle_and_explicit_refresh(self):
         path = '/api/watchlist'

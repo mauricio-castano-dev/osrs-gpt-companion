@@ -44,11 +44,11 @@ class ApiError(ValueError):
 
 
 class WindowController:
-    def __init__(self):
+    def __init__(self, always_on_top=False, mode='compact'):
         self._lock = threading.Lock()
         self.native = False
-        self.always_on_top = False
-        self.mode = 'compact'
+        self.always_on_top = bool(always_on_top)
+        self.mode = mode if isinstance(mode, str) and mode in WINDOW_MODES else 'compact'
         self._window = None
 
     def attach(self, window):
@@ -127,7 +127,11 @@ class AppState:
         self.save_settings_fn = save_settings_fn
         self.ge_fn = ge_fn or check_ge_price
         self.wiki_fn = wiki_fn or search_osrs_wiki
-        self.window = window_controller if window_controller is not None else WindowController()
+        pin = settings.get('window_always_on_top') if isinstance(settings, dict) else None
+        mode = settings.get('window_mode') if isinstance(settings, dict) else None
+        self.window = (window_controller if window_controller is not None
+                       else WindowController(always_on_top=pin is True, mode=mode))
+        self.window_settings_lock = threading.Lock()
         self.available_models = None
         self.models_lock = threading.Lock()
         self.history = []
@@ -327,6 +331,38 @@ class AppState:
                 raise ApiError(400, 'Precio de Nature rune invalido.')
             nature_override = int(digits)
         return market.calculate_high_alch(self.ge_fn, query.strip(), nature_override)
+
+    def update_window(self, data):
+        with self.window_settings_lock:
+            previous = self.window.state()
+            status, result = self.window.update(data)
+            current = result['window']
+            try:
+                self.save_settings_fn(window_always_on_top=current['always_on_top'],
+                                      window_mode=current['mode'])
+            except OSError:
+                try:
+                    self.window.update({key: previous[key] for key in ('always_on_top', 'mode')})
+                except Exception:
+                    pass
+                raise
+            return status, result
+
+    def export_backup(self):
+        return memory_db.export_backup()
+
+    def import_backup(self, data):
+        if not self.lock.acquire(blocking=False):
+            raise ApiError(409, CHAT_BUSY)
+        try:
+            summary = memory_db.import_backup(data)
+            if self.active_thread_id is None:
+                newest = memory_db.list_threads(limit=1)
+                if newest:
+                    self.select_thread(newest[0]['id'])
+            return summary
+        finally:
+            self.lock.release()
 
     def goals_payload(self):
         return goal_planner.evaluate_goals(memory_db.list_goals(), self.monitor.snapshot())
@@ -539,17 +575,31 @@ class Handler(BaseHTTPRequestHandler):
     def json(self, status, value):
         self.send_body(status, json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8'), 'application/json; charset=utf-8')
 
-    def deny(self, message):
-        # HTTP/1.0 cierra la conexion tras responder. En Windows, cerrar con un
-        # cuerpo pequeno sin consumir puede causar RST y perder el 403 enviado.
-        # Solo descartar bytes acotados; nunca interpretarlos ni ejecutar acciones.
+    def discard_request_body(self, limit):
+        # Closing an HTTP/1.0 socket with unread data can reset it on Windows.
         if self.command in ('POST', 'DELETE') and not self.headers.get('Transfer-Encoding'):
             try:
                 length = int(self.headers.get('Content-Length', '0'))
-                if 0 < length <= 65536:
-                    self.rfile.read(length)
+                remaining = min(length, limit)
+                deadline = time.monotonic() + 2
+                timeout = self.connection.gettimeout()
+                try:
+                    while remaining > 0:
+                        budget = deadline - time.monotonic()
+                        if budget <= 0:
+                            break
+                        self.connection.settimeout(budget)
+                        chunk = self.rfile.read1(min(remaining, 65536))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                finally:
+                    self.connection.settimeout(timeout)
             except (ValueError, OSError):
                 pass
+
+    def deny(self, message):
+        self.discard_request_body(65536)
         self.json(403, {'error': message})
 
     def permitted(self, mutation=False):
@@ -569,6 +619,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/status':
                 self.json(200, self.server.app.status())
+            elif path == '/api/backup/export':
+                self.json(200, self.server.app.export_backup())
             elif path == '/api/session':
                 self.json(200, self.server.app.session_payload())
             elif path in ('/api/watchlist', '/api/alch'):
@@ -673,7 +725,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         persistence_paths = {'/api/watchlist', '/api/watchlist/delete', '/api/goals', '/api/goals/delete', '/api/memories/update', '/api/conversations',
                              '/api/conversations/select', '/api/conversations/delete'}
-        post_paths = persistence_paths | {'/api/session/reset', '/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
+        post_paths = persistence_paths | {'/api/backup/import', '/api/session/reset', '/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
                                           '/api/model', '/api/window'}
         delete_paths = {'/api/watchlist/delete', '/api/goals/delete', '/api/memories/delete', '/api/conversations/delete'}
         if path not in (delete_paths if self.command == 'DELETE' else post_paths):
@@ -684,7 +736,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json(415, {'error': 'Se requiere application/json.'})
                 return
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 65536 or self.headers.get('Transfer-Encoding'):
+            max_length = 524288 if path == '/api/backup/import' else 65536
+            if not 0 < length <= max_length or self.headers.get('Transfer-Encoding'):
+                self.discard_request_body(1_048_576)
                 self.json(413, {'error': 'Peticion demasiado grande o vacia.'})
                 return
             data = json.loads(self.rfile.read(length).decode('utf-8'))
@@ -692,12 +746,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Se requiere un objeto JSON.')
             if path in persistence_paths:
                 self.json(200, self.server.app.mutate_persistence(path, data))
+            elif path == '/api/backup/import':
+                self.json(200, self.server.app.import_backup(data))
             elif path == '/api/session/reset':
                 if data:
                     raise ValueError('El reinicio no admite parametros.')
                 self.json(200, self.server.app.reset_session())
             elif path == '/api/window':
-                status, result = self.server.app.window.update(data)
+                status, result = self.server.app.update_window(data)
                 self.json(status, result)
             elif path == '/api/state-files/select':
                 self.json(*self.server.app.select_state_file(data))
@@ -742,7 +798,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json(status, result)
         except ApiError as exc:
             self.json(exc.status, {'error': str(exc)})
-        except (ValueError, UnicodeError, OverflowError):
+        except (ValueError, UnicodeError, OverflowError, RecursionError):
             self.json(400, {'error': 'Datos de peticion invalidos.'})
         except (CompanionError, requests.RequestException, sqlite3.Error):
             self.json(502, {'error': 'No se pudo completar la consulta. Las memorias ya guardadas se conservan; revisa conexion y permisos.'})
@@ -779,10 +835,11 @@ def serve(monitor, model, port=8765, open_browser=True, prefer_native=True):
                 try:
                     worker.start()
                     started = True
+                    win = server.app.window.state()
                     window = webview.create_window(
                         'RuneScribe · OSRS Companion', server.origin,
-                        width=440, height=860, min_size=(360, 580), resizable=True,
-                        on_top=False, background_color='#090d16')
+                        width=win['width'], height=win['height'], min_size=(360, 580), resizable=True,
+                        on_top=win['always_on_top'], background_color='#090d16')
                     server.app.window.attach(window)
                     webview.start(gui='edgechromium' if sys.platform == 'win32' else None)
                     completed = True

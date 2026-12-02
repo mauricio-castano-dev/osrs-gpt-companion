@@ -28,7 +28,10 @@ type GoalChange =
   | { kind: "skill"; skill_name: string; target_level: number }
   | { id: number };
 
-export function GoalsPlanner({ onAskRoute }: { onAskRoute: (prompt: string) => void }) {
+export function GoalsPlanner({ onAskRoute, refreshKey }: {
+  onAskRoute: (prompt: string) => void;
+  refreshKey?: number;
+}) {
   const { language, status, connected, busy } = useApp();
   const [data, setData] = useState<GoalsResponse>();
   const [preset, setPreset] = useState("");
@@ -58,7 +61,7 @@ export function GoalsPlanner({ onAskRoute }: { onAskRoute: (prompt: string) => v
       },
     );
     return () => controller.abort();
-  }, [status?.lastUpdated, status?.state_file, saving]);
+  }, [status?.lastUpdated, status?.state_file, saving, refreshKey]);
 
   async function changeGoal(change: GoalChange) {
     if (disabled || activeWrite.current) return;

@@ -181,6 +181,44 @@ export interface Memory {
   contenido: string;
   created_at?: string;
 }
+export interface BackupPayload {
+  schema_version: 1;
+  exported_at?: string | null;
+  memories?: Omit<Memory, "id">[];
+  conversations?: {
+    title: string;
+    created_at?: string;
+    updated_at?: string;
+    messages: (Pick<Message, "role" | "content" | "tools_used" | "metrics"> & {
+      lastUpdated?: string | null;
+      created_at?: string;
+    })[];
+  }[];
+  goals?: ({ created_at?: string } & ({
+    kind: "preset";
+    preset_key: string;
+    skill_name?: null;
+    target_level?: null;
+  } | {
+    kind: "skill";
+    preset_key?: null;
+    skill_name: string;
+    target_level: number;
+  }))[];
+  watchlist?: (Pick<WatchlistItem, "item_name"> &
+    Partial<Pick<WatchlistItem, "target_buy" | "target_sell" | "created_at">>)[];
+}
+export interface BackupCounts {
+  memories: number;
+  conversations: number;
+  goals: number;
+  watchlist: number;
+}
+export interface BackupImportSummary {
+  ok: true;
+  imported: BackupCounts;
+  skipped: BackupCounts;
+}
 export interface GEItem {
   name: string;
   high?: number | null;

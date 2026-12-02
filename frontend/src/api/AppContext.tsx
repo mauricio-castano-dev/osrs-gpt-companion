@@ -45,6 +45,7 @@ interface State {
   ask: (text: string) => Promise<boolean>;
   changeModel: (slug: string) => Promise<void>;
   notesRevision: number;
+  refreshAfterImport: () => Promise<void>;
   windowPending: boolean;
   toggleAlwaysOnTop: () => Promise<void>;
   toggleWindowMode: () => Promise<void>;
@@ -171,6 +172,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setThreads(data.threads ?? []);
     setActiveThreadId(data.active_id ?? null);
     setMessages(data.messages ?? []);
+  }
+  async function refreshAfterImport() {
+    setNotes((n) => n + 1);
+    try {
+      applyConversations(await api<Conversations>("/api/conversations"));
+    } catch (err) {
+      setError(errorText(err));
+    }
   }
   async function updateConversations(path: string, body: { id?: number }) {
     if (busy || pendingRef.current) return;
@@ -356,6 +365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ask,
         changeModel,
         notesRevision,
+        refreshAfterImport,
         windowPending,
         toggleAlwaysOnTop,
         toggleWindowMode,
