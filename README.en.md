@@ -458,6 +458,12 @@ Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wi
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
 
+### OSRS UI polish, 3×8 skills order, and English terminology rule (0.15.0)
+
+`section.tsx`, `dropdown-menu.tsx`, `button.tsx`, and `globals.css` unify smooth `180 ms` hover transitions, animated collapsible sections (`Section` keeping `forceMount` with `.collapsible-inner` via `grid-template-rows`, plus native `<details>` with chevron rotation), a dark animated dropdown menu without the bright border and with distinct gold section labels, and `:focus-visible`-only subtle gold keyboard rings (removing blue click outlines) while honoring `prefers-reduced-motion: reduce`.
+
+Under **Habilidades & Runs**, `SkillsGrid.tsx` sorts skills in the exact **3×8** OSRS Skills Tab order paired with 23 redesigned skill emblems in `sprites.css` (preserving all 39 distinct `24×24` SVG sprites with `stroke="#090d16"` and zero `<img>` tags), while `RunsTracker.tsx` and `i18n.ts` separate **Fruit trees** (`Árboles frutales` / `Árvores frutíferas`) from regular `Tree patches` and `Other crops`. In `inference.py`, `SYSTEM` instructs the agent to keep OSRS proper nouns in original English across `es`, `en`, and `pt-BR` without changing the SIWC protocol, with `0.15.0` aligned across `pyproject.toml` and `frontend/package.json`.
+
 ### Native window persistence and JSON backups (0.14.0)
 
 `main.py` and `web_app.py` atomically persist `window_always_on_top` and `window_mode` (`compact`/`wide`) in `.auth/settings.json` (ignoring corrupted values). When `serve()` opens the `pywebview` window, saved dimensions and pin state are restored automatically; `POST /api/window` stays available during chat and rolls back on `OSError`.
@@ -688,9 +694,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 28 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 30 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 128 tests; its bundle check requires running
+is available. The Python suite has 129 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope

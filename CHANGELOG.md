@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## 0.15.0 — 2026-12-04
+
+- Animaciones suaves de *hover* (`180 ms`) y apertura/cierre de secciones colapsables tanto en `Section` de Radix (`section.tsx` con `forceMount` y `.collapsible-inner` mediante `grid-template-rows`) como en `<details>` nativos (`rs-panel-reveal` y rotación de chevrón en `globals.css`), respetando `prefers-reduced-motion: reduce`.
+- Rediseño del menú desplegable (`dropdown-menu.tsx` + `globals.css`): fondo oscuro animado sin borde blanco (`.rs-dropdown-content`), encabezados de sección diferenciados en dorado (`.rs-dropdown-label`), separadores degradados e ítems animados; limpieza de anillos de foco a `:focus-visible` dorado sutil en `button.tsx` y `globals.css` (sin contornos azules al hacer clic).
+- Orden exacto **3×8** de la pestaña de habilidades de OSRS en `SkillsGrid.tsx` (normalizando `runecrafting`/`defense`/`hitpoint`) y rediseño de los 23 emblemas de habilidades en `frontend/src/styles/sprites.css`, conservando los 39 sprites SVG `24×24` distintos con `stroke="#090d16"` y cero etiquetas `<img>`.
+- Separación de **Árboles frutales** (`Fruit trees` / `Árvores frutíferas` en `frontend/src/lib/i18n.ts`) frente a `Tree patches` regulares y `Otros cultivos` en `RunsTracker.tsx`.
+- Regla en `inference.py` (`SYSTEM`) para conservar siempre en inglés original los nombres propios de OSRS (quests, items, NPCs, bosses, skills, spells, prayers, achievement diaries y ubicaciones) incluso al responder en español o portugués, sin alterar el protocolo SIWC.
+- Versión `0.15.0` alineada en `pyproject.toml` y `frontend/package.json`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **129 pruebas Python**, **30 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.14.0 — 2026-12-02
 
 - **Persistencia de preferencias de ventana nativa:** `window_always_on_top` y `window_mode` (`compact`/`wide`) guardados de forma atómica en `.auth/settings.json` (`main.py`, serializado con `_SETTINGS_LOCK`, ignorando valores corruptos), restaurados al abrir `pywebview` en `serve()` y con reversión automática ante `OSError` en `POST /api/window` (manteniéndose disponible durante el chat).

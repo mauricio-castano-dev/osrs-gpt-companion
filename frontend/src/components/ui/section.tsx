@@ -30,7 +30,7 @@ export function Section({
           <ChevronDown className="ml-auto size-4" />
         </CollapsibleTrigger>
         <CollapsibleContent forceMount className="collapsible-body">
-          {children}
+          <div className="collapsible-inner">{children}</div>
         </CollapsibleContent>
       </Collapsible>
     );

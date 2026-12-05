@@ -467,6 +467,12 @@ A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
 
+### Polimento visual OSRS, ordem 3×8 de habilidades e terminologia em inglês (0.15.0)
+
+`section.tsx`, `dropdown-menu.tsx`, `button.tsx` e `globals.css` unificam transições suaves de *hover* (`180 ms`), seções recolhíveis animadas (`Section` mantendo `forceMount` com `.collapsible-inner` via `grid-template-rows`, além de `<details>` nativos com rotação de seta), menu suspenso escuro animado sem borda branca com cabeçalhos dourados e anéis de foco apenas em `:focus-visible` (sem contornos azuis ao clicar), respeitando `prefers-reduced-motion: reduce`.
+
+Em **Habilidades & Runs**, `SkillsGrid.tsx` ordena as habilidades na ordem exata **3×8** do OSRS com 23 emblemas redesenhados em `sprites.css` (mantendo os 39 sprites SVG `24×24` distintos com `stroke="#090d16"` e zero tags `<img>`), enquanto `RunsTracker.tsx` e `i18n.ts` separam **Árvores frutíferas** (`Fruit trees` / `Árboles frutales`) de `Tree patches` regulares e `Outros cultivos`. Em `inference.py`, `SYSTEM` exige manter nomes próprios do OSRS sempre em inglês original sem alterar o protocolo SIWC, com a versão `0.15.0` alinhada em `pyproject.toml` e `frontend/package.json`.
+
 ### Persistência de janela nativa e cópias de segurança JSON (0.14.0)
 
 `main.py` e `web_app.py` salvam de forma atômica `window_always_on_top` e `window_mode` (`compact`/`wide`) em `.auth/settings.json` (ignorando valores corrompidos). Ao abrir a janela `pywebview` em `serve()`, o tamanho e o estado de fixação são restaurados automaticamente; `POST /api/window` continua disponível durante o chat e reverte em caso de `OSError`.
@@ -700,9 +706,9 @@ SSE válidos. Rejeita eventos malformados e respostas sem confirmação de concl
 chamadas incompletas de ferramentas não são executadas.
 
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
-em `frontend/` executa 28 testes React com Vitest e DOM simulado. Os 34 testes
+em `frontend/` executa 30 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 128 testes; a verificação do
+quando Node está disponível. A suíte Python tem 129 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual

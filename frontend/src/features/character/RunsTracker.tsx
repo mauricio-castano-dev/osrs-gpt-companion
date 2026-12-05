@@ -31,20 +31,23 @@ function entries(value: Activity[] | { entries?: Activity[] } | undefined) {
   return Array.isArray(value) ? value : value?.entries || [];
 }
 const herbs = /\b(guam|marrentill|tarromin|harralander|ranarr|toadflax|irit|avantoe|kwuarm|snapdragon|cadantine|lantadyme|dwarf weed|torstol|goutweed|huasca)\b/i;
-const trees = /\b(oak|willow|maple|yew|magic|apple|banana|orange|curry|pineapple|papaya|palm|dragonfruit|teak|mahogany|calquat|redwood|celastrus|spirit|crystal)\b/i;
+const fruitTrees = /\b(apple|banana|orange|curry|pineapple|papaya|palm|dragonfruit)\b/i;
+const regularTrees = /\b(oak|willow|maple|yew|magic)\b/i;
 
 function groupFarming(farming: Activity[], language: Language) {
-  const herb: Activity[] = [], tree: Activity[] = [], other: Activity[] = [];
+  const herb: Activity[] = [], tree: Activity[] = [], fruitTree: Activity[] = [], other: Activity[] = [];
   for (const item of farming) {
     const patch = `${item.type ?? ""} ${item.patch ?? ""}`;
     const crop = item.crop ?? "";
     if (/herb/i.test(patch) || herbs.test(crop)) herb.push(item);
-    else if (/(tree|hardwood|calquat|redwood|celastrus|hespori|spirit)/i.test(patch) || trees.test(crop)) tree.push(item);
+    else if (/fruit/i.test(patch) || fruitTrees.test(crop)) fruitTree.push(item);
+    else if ((/\btree\b/i.test(patch) && !/(hardwood|fruit|calquat|redwood|celastrus|spirit|crystal|hespori)/i.test(patch)) || regularTrees.test(crop)) tree.push(item);
     else other.push(item);
   }
   return [
     { title: t(language, "herbPatches"), items: herb },
     { title: t(language, "treePatches"), items: tree },
+    { title: t(language, "fruitTreePatches"), items: fruitTree },
     ...(other.length ? [{ title: t(language, "otherCrops"), items: other }] : []),
   ];
 }

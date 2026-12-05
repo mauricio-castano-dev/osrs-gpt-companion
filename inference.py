@@ -47,6 +47,7 @@ def sse_events(lines):
 
 SYSTEM = '''Eres un agente de OSRS. Responde en espanol.
 Se directo, natural y conciso: responde solo lo preguntado, sin listas de datos adicionales no solicitados.
+Conserva SIEMPRE en ingles original los nombres propios de OSRS (quests/misiones, items/objetos, NPCs, bosses/jefes, skills/habilidades, spells/hechizos, prayers/plegarias, achievement diaries y ubicaciones); nunca los traduzcas aunque respondas en espanol o portugues (ej. Dragon Slayer II, Barrows gloves, Prayer, Fire Cape, Grand Exchange, Varrock).
 PROHIBIDO mencionar lastUpdated, sectionUpdated, fechas UTC o timestamps en tu texto,
 salvo que el usuario pregunte explicitamente cuando se actualizo el archivo o que ok sea False.
 Antes de aconsejar sobre el personaje, consulta su estado actual en este turno.

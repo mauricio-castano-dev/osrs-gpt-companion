@@ -17,6 +17,21 @@ from tools import TOOLS, ToolRouter
 
 
 class AgentTests(unittest.TestCase):
+    def test_system_prompt_preserves_osrs_names_in_all_languages(self):
+        for language, directive in (
+            ('es', 'Responde en espanol.'),
+            ('en', 'Respond in English.'),
+            ('pt-BR', 'Responda em portugues do Brasil.'),
+        ):
+            with self.subTest(language=language):
+                prompt = inference.system_prompt(language)
+                self.assertIn(directive, prompt)
+                self.assertIn('Conserva SIEMPRE en ingles original los nombres propios de OSRS', prompt)
+                self.assertIn('nunca los traduzcas aunque respondas en espanol o portugues', prompt)
+                for name in ('Dragon Slayer II', 'Barrows gloves', 'Prayer', 'Fire Cape',
+                             'Grand Exchange', 'Varrock'):
+                    self.assertIn(name, prompt)
+
     def test_snapshot_switch_rejects_invalid_and_retargets_watch(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

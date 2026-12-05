@@ -882,3 +882,57 @@ it("submits and clears chat even when scrolling returns a non-cleanup value", as
     scroll.mockRestore();
   }
 });
+
+
+it("orders scrambled skills in the exact OSRS 3 by 8 order with stable unknowns", async () => {
+  const ordered = [
+    "Attack", "Hitpoint", "Mining", "Strength", "Agility", "Smithing",
+    "Defense", "Herblore", "Fishing", "Ranged", "Thieving", "Cooking",
+    "Prayer", "Crafting", "Firemaking", "Magic", "Fletching", "Woodcutting",
+    "Runecrafting", "Slayer", "Farming", "Construction", "Hunter", "Sailing",
+  ];
+  const fallback = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, body, signal) => {
+    if (path === "/api/status") return {
+      ...status, stats: { ...status.stats, skills: Object.fromEntries(
+        ["Example Z", ...[...ordered].reverse(), "Example A"].map((name) => [name, 50]),
+      ) },
+    } as never;
+    return fallback(path, body, signal);
+  });
+  render(<App />);
+  await screen.findByText("Example Player");
+  const skills = [...document.querySelectorAll("#skills .skill")];
+  expect(skills.map((skill) => skill.querySelector("span")?.textContent))
+    .toEqual([...ordered, "Example Z", "Example A"]);
+  expect(skills[1]).toHaveAttribute("data-skill", "hitpoints");
+  expect(skills[6]).toHaveAttribute("data-skill", "defence");
+  expect(skills[18]).toHaveAttribute("data-skill", "runecraft");
+});
+
+it("separates fruit trees from regular tree patches and other crops", async () => {
+  const fallback = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, body, signal) => {
+    if (path === "/api/status") return {
+      ...status, stats: { ...status.stats, timers: { farming: [
+        { crop: "Papaya tree", state: "GROWING" },
+        { patch: "Fruit tree", crop: "Dragonfruit tree", state: "GROWING" },
+        { crop: "Magic tree", state: "GROWING" },
+        { patch: "Hardwood tree", crop: "Mahogany", state: "GROWING" },
+        { patch: "Allotment", crop: "Example allotment", state: "GROWING" },
+      ] } },
+    } as never;
+    return fallback(path, body, signal);
+  });
+  render(<App />);
+  await screen.findByText("Papaya tree");
+  for (const [title, crops] of [
+    ["\u00c1rboles frutales", ["Papaya tree", "Dragonfruit tree"]],
+    ["Tree patches", ["Magic tree"]],
+    ["Otros cultivos", ["Mahogany", "Example allotment"]],
+  ] as const) {
+    const section = screen.getByText(title, { selector: ".run-group h3" }).closest("section")!;
+    expect([...section.querySelectorAll(".activity strong")].map((node) => node.textContent))
+      .toEqual(crops);
+  }
+});

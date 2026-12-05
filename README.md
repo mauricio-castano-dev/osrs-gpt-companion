@@ -471,6 +471,12 @@ y enlaces HTTPS al dominio exacto de OSRS Wiki. Las consultas requieren conexió
 un error externo devuelve 502 sin revelar detalles internos. El navegador solo
 consulta al servidor loopback y mantiene `connect-src 'self'`.
 
+### Pulido visual OSRS, orden 3×8 de habilidades y terminología en inglés (0.15.0)
+
+`section.tsx`, `dropdown-menu.tsx`, `button.tsx` y `globals.css` unifican transiciones suaves de *hover* (`180 ms`), animaciones de apertura/cierre para secciones colapsables (`Section` con `forceMount` y `.collapsible-inner` mediante `grid-template-rows`, más `<details>` nativos con rotación de chevrón), un menú desplegable oscuro sin borde blanco con encabezados dorados y anillos de foco limitados a `:focus-visible` (sin contornos azules al hacer clic), respetando `prefers-reduced-motion: reduce`.
+
+En **Habilidades & Runs**, `SkillsGrid.tsx` ordena las habilidades en el orden exacto **3×8** de OSRS con 23 emblemas rediseñados en `sprites.css` (conservando los 39 sprites SVG `24×24` distintos con `stroke="#090d16"` y cero `<img>`), mientras `RunsTracker.tsx` e `i18n.ts` separan **Árboles frutales** (`Fruit trees` / `Árvores frutíferas`) de `Tree patches` regulares y `Otros cultivos`. En `inference.py`, `SYSTEM` exige conservar siempre en inglés original los nombres propios de OSRS sin alterar el protocolo SIWC, y la versión `0.15.0` queda alineada en `pyproject.toml` y `frontend/package.json`.
+
 ### Persistencia de ventana nativa y copias de seguridad JSON (0.14.0)
 
 `main.py` y `web_app.py` guardan de forma atómica `window_always_on_top` y `window_mode` (`compact`/`wide`) en `.auth/settings.json` (ignorando valores corruptos). Al abrir la ventana `pywebview` en `serve()`, se restauran el tamaño y el estado de fijado; `POST /api/window` sigue disponible durante el chat y revierte al estado previo ante `OSError`.
@@ -706,9 +712,9 @@ eventos SSE válidos. Rechaza eventos malformados y respuestas sin confirmación
 de finalización; las llamadas de herramientas incompletas no se ejecutan.
 
 Node es necesario para compilar el frontend desde fuentes. `npm test` en
-`frontend/` ejecuta 28 pruebas React con Vitest y DOM simulado. Se conservan
+`frontend/` ejecuta 30 pruebas React con Vitest y DOM simulado. Se conservan
 las 34 pruebas DOM anteriores en `tests/ui.test.cjs`, invocadas también por la
-suite Python cuando Node está disponible. La suite Python tiene 128 pruebas;
+suite Python cuando Node está disponible. La suite Python tiene 129 pruebas;
 la verificación del bundle requiere ejecutar primero `npm run build`.
 
 ## 📌 Alcance actual
