@@ -1,3 +1,4 @@
+import { ItemIcon } from "@/components/ui/item-icon";
 import { t } from "@/lib/i18n";
 import { useApp } from "@/api/AppContext";
 import { useEffect, useState } from "react";
@@ -59,7 +60,7 @@ export function BankDrawer({
             </h3>
             {result.data.bank?.items?.map((item, i) => (
               <p className="data-row" key={i}>
-                <span>{item.name}</span>
+                <span className="item-label"><ItemIcon itemId={item.itemId} /><span>{item.name}</span></span>
                 <b>{number(item.quantity)}</b>
               </p>
             ))}
@@ -69,7 +70,7 @@ export function BankDrawer({
             <h3>{t(language, "inventory")}</h3>
             {result.data.inventory?.map((item, i) => (
               <p className="data-row" key={i}>
-                <span>{item.name}</span>
+                <span className="item-label"><ItemIcon itemId={item.itemId} /><span>{item.name}</span></span>
                 <b>{number(item.quantity)}</b>
               </p>
             ))}

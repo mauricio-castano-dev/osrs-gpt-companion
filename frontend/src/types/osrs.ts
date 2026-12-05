@@ -220,6 +220,7 @@ export interface BackupImportSummary {
   skipped: BackupCounts;
 }
 export interface GEItem {
+  id?: number | null;
   name: string;
   high?: number | null;
   low?: number | null;
@@ -233,10 +234,11 @@ export interface GE {
   matches: GEItem[];
   truncated?: boolean;
 }
-type MarketPrices = Required<Omit<GEItem, "name">>;
+type MarketPrices = Required<Omit<GEItem, "name" | "id">>;
 
 export interface WatchlistItem extends MarketPrices {
   id: number;
+  item_id?: number | null;
   item_name: string;
   target_buy: number | null;
   target_sell: number | null;
@@ -259,6 +261,7 @@ export interface WatchlistResponse {
 }
 
 export interface AlchMatch extends MarketPrices {
+  id?: number | null;
   name: string;
   buy_price: number | null;
   profit_per_cast: number | null;

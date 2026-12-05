@@ -1,3 +1,4 @@
+import { ItemIcon } from "@/components/ui/item-icon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/api/AppContext";
 import { api, errorText } from "@/api/client";
@@ -135,7 +136,7 @@ export function MarketPanel({ watchlistRevision = 0 }: { watchlistRevision?: num
           {watchlist?.items.length === 0 && <p className="muted">{t(language, "watchlistEmpty")}</p>}
           {watchlist?.items.map((item) => (
             <article className="watchlist-card" key={item.id}>
-              <strong>{item.item_name}</strong>
+              <strong className="item-label"><ItemIcon itemId={item.item_id} /><span>{item.item_name}</span></strong>
               <dl className="market-metrics">
                 {item.target_buy !== null && metric("watchlistBuyPlaceholder", format.format(item.target_buy))}
                 {item.target_sell !== null && metric("watchlistSellPlaceholder", format.format(item.target_sell))}
@@ -180,7 +181,7 @@ export function MarketPanel({ watchlistRevision = 0 }: { watchlistRevision?: num
               {!alch.matches.length && <p>{t(language, "alchNoResults")}</p>}
               {alch.matches.map((item) => (
                 <article className="alch-card" key={item.name}>
-                  <strong>{item.name}</strong>
+                  <strong className="item-label"><ItemIcon itemId={item.id} /><span>{item.name}</span></strong>
                   <dl className="market-metrics">
                     {metric("alchProfitCast", gp(item.profit_per_cast),
                       item.profitable ? "alch-positive" : (item.profit_per_cast ?? 0) < 0 ? "alch-negative" : undefined)}

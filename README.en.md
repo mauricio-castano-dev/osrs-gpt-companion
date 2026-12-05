@@ -307,6 +307,8 @@ external CORS. Do not expose this desktop interface through port forwarding.
 | `POST /api/watchlist` | Save `{ "item_name": "...", "target_buy": ..., "target_sell": ... }`, with CSRF and `409` lock. |
 | `POST` / `DELETE /api/watchlist/delete` | Remove a watched item (`{ "id": 1 }`), with CSRF and `409` lock. |
 | `GET /api/alch?q=...` | Calculate High Alch profit/cast, ROI %, 4h limit profit, and GP/h (1,200 casts/h), with optional `&nature=...`; no model call. |
+| `GET /api/item-icon/<id>` | Local OSRS item PNG icon proxy/cache (`1..99999`, max 64 KiB, RAM LRU + `.auth/icon-cache/`); no inference. |
+| `GET /favicon.ico` / `GET /icon.svg` | Local RuneScribe app icon and favicon (`ui/runescribe.ico` and `ui/runescribe.svg`); no inference. |
 | `GET /api/goals` | Evaluate saved goals in RAM against the active snapshot (8 presets and 23 skills); no inference. |
 | `POST /api/goals` | Save a `preset` or `skill` goal (max 50) in `memories.sqlite3`, with CSRF and `409` lock. |
 | `POST` / `DELETE /api/goals/delete` | Delete a saved goal (`{ "id": 1 }`), with CSRF and `409` lock. |
@@ -457,6 +459,12 @@ when available; missing values appear as «—». They are not guaranteed offers
 Wiki results show a text extract and HTTPS links restricted to the exact OSRS Wiki
 domain. Network access is required; external failures return a sanitized 502.
 The browser contacts only the loopback server, keeping `connect-src 'self'`.
+
+### OSRS item icons proxy and native app icon (0.16.0)
+
+`item_icons.py` (`ItemIconCache`) fetches OSRS item PNG icons in isolation (`trust_env=False`, zero credentials, `allow_redirects=False`), enforces strict `1..99999` integers, PNG magic bytes, and a 64 KiB limit, and maintains a 512-entry RAM LRU, a 300 s negative cache, and atomic disk persistence in `.auth/icon-cache/` (1,000-file cap). `web_app.py` serves them at `GET /api/item-icon/<id>` while keeping `img-src 'self' data:`, `nosniff`, and zero model calls, alongside `/favicon.ico` and `/icon.svg` (`ui/runescribe.ico` and `ui/runescribe.svg`, linked in `frontend/index.html`) and Windows `SetCurrentProcessExplicitAppUserModelID('RuneScribe.OSRSCompanion')` plus `webview.start(..., icon=...)`.
+
+On the frontend, `ItemIcon` (`frontend/src/components/ui/item-icon.tsx`, zero inline `style=`, `onError` fallback) renders local item icons across Bank, Inventory, Equipment (with `GameIcon` fallback), GE Offers, DirectOracle, High Alch, and Watchlist (using OSRS `item_id` while preserving SQLite row `id` across `market.py`, `osrs.ts`, and `MarketPanel.tsx`). Version `0.16.0` is aligned in `pyproject.toml` and `frontend/package.json`.
 
 ### OSRS UI polish, 3×8 skills order, and English terminology rule (0.15.0)
 
@@ -694,9 +702,9 @@ valid SSE events. It rejects malformed events and responses without completion
 confirmation; incomplete tool calls are not executed.
 
 Node is required to build the frontend from source. `npm test` inside
-`frontend/` runs 30 React tests with Vitest and a simulated DOM. The 34 legacy
+`frontend/` runs 32 React tests with Vitest and a simulated DOM. The 34 legacy
 DOM tests remain in `tests/ui.test.cjs` and are also invoked by Python when Node
-is available. The Python suite has 129 tests; its bundle check requires running
+is available. The Python suite has 137 tests; its bundle check requires running
 `npm run build` first.
 
 ## 📌 Current scope

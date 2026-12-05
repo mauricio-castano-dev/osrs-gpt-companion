@@ -1,4 +1,5 @@
 """Servidor de interfaz local: host/origen estrictos, CSRF y herramientas serializadas."""
+import ctypes
 import ipaddress
 import inspect
 import json
@@ -20,6 +21,7 @@ from inference import answer, list_models
 import goals as goal_planner
 import market
 import memory_db
+from item_icons import ItemIconCache
 from session_tracker import SessionTracker
 from memory_db import list_memories, delete_memory, save_memory, search_memory
 from state_monitor import format_relative_time, is_character_snapshot_file
@@ -31,6 +33,8 @@ CHAT_ERROR = ('No se pudo completar la consulta. Las memorias ya guardadas se co
               'revisa conexion y permisos.')
 
 UI_ROOT = Path(__file__).resolve().parent / 'ui'
+APP_ICON_ICO = UI_ROOT / 'runescribe.ico'
+APP_ICON_SVG = UI_ROOT / 'runescribe.svg'
 DIST_ROOT = Path(__file__).resolve().parent / 'frontend' / 'dist'
 ASSET_TYPES = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
                '.svg': 'image/svg+xml'}
@@ -109,7 +113,7 @@ def allowed_request(client, host, origin, fetch_site, expected):
 
 class AppState:
     def __init__(self, monitor, model, router=None, answer_fn=None, models_fn=None, save_settings_fn=None,
-                 ge_fn=None, wiki_fn=None, window_controller=None, load_settings_fn=None):
+                 ge_fn=None, wiki_fn=None, window_controller=None, load_settings_fn=None, icon_cache=None):
         # Importacion diferida: main carga web_app solo al iniciar la interfaz.
         from main import SUPPORTED_LANGUAGES, load_settings, save_settings
         self.supported_languages = SUPPORTED_LANGUAGES
@@ -119,6 +123,7 @@ class AppState:
         self.language = language if language in self.supported_languages else 'es'
         if save_settings_fn is None:
             save_settings_fn = save_settings
+        self.icon_cache = icon_cache if icon_cache is not None else ItemIconCache()
         self.monitor = monitor
         self.session_tracker = SessionTracker()
         self.model = model
@@ -534,7 +539,14 @@ class Handler(BaseHTTPRequestHandler):
         except CLIENT_DISCONNECT:
             self.close_connection = True
 
-    def send_content_headers(self, status, content_type, length=None):
+    def send_cached_body(self, status, body, content_type, cache_control):
+        try:
+            self.send_content_headers(status, content_type, len(body), cache_control)
+            self.wfile.write(body)
+        except CLIENT_DISCONNECT:
+            self.close_connection = True
+
+    def send_content_headers(self, status, content_type, length=None, cache_control='no-store'):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         if length is None:
@@ -542,7 +554,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Connection', 'close')
         else:
             self.send_header('Content-Length', str(length))
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', cache_control)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Frame-Options', 'DENY')
@@ -623,6 +635,25 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/status':
                 self.json(200, self.server.app.status())
+            elif path.startswith('/api/item-icon/'):
+                raw_id = path[len('/api/item-icon/'):]
+                if not (raw_id.isascii() and raw_id.isdecimal() and len(raw_id) <= 5
+                        and 1 <= int(raw_id) <= 99999):
+                    raise ApiError(400, 'ID de objeto invalido.')
+                png = self.server.app.icon_cache.get_icon(int(raw_id))
+                if png is None:
+                    self.json(404, {'error': 'Icono no disponible.'})
+                else:
+                    self.send_cached_body(200, png, 'image/png', 'public, max-age=604800')
+            elif path in ('/favicon.ico', '/icon.svg'):
+                source = APP_ICON_ICO if path == '/favicon.ico' else APP_ICON_SVG
+                try:
+                    data = source.read_bytes()
+                except OSError:
+                    self.json(404, {'error': 'Icono no disponible.'})
+                else:
+                    mime = 'image/x-icon' if path == '/favicon.ico' else 'image/svg+xml; charset=utf-8'
+                    self.send_cached_body(200, data, mime, 'public, max-age=86400')
             elif path == '/api/backup/export':
                 self.json(200, self.server.app.export_backup())
             elif path == '/api/session':
@@ -817,9 +848,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def create_server(monitor, model, port=8765, router=None, answer_fn=None, models_fn=None, save_settings_fn=None,
-                  ge_fn=None, wiki_fn=None, window_controller=None, load_settings_fn=None):
+                  ge_fn=None, wiki_fn=None, window_controller=None, load_settings_fn=None, icon_cache=None):
     app = AppState(monitor, model, router, answer_fn, models_fn, save_settings_fn,
-                   ge_fn, wiki_fn, window_controller, load_settings_fn)
+                   ge_fn, wiki_fn, window_controller, load_settings_fn, icon_cache)
     try:
         return LocalServer(port, app)
     except OSError as exc:
@@ -846,12 +877,18 @@ def serve(monitor, model, port=8765, open_browser=True, prefer_native=True):
                     worker.start()
                     started = True
                     win = server.app.window.state()
+                    if sys.platform == 'win32':
+                        try:
+                            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('RuneScribe.OSRSCompanion')
+                        except Exception:
+                            pass
                     window = webview.create_window(
                         'RuneScribe · OSRS Companion', server.origin,
                         width=win['width'], height=win['height'], min_size=(360, 580), resizable=True,
                         on_top=win['always_on_top'], background_color='#090d16')
                     server.app.window.attach(window)
-                    webview.start(gui='edgechromium' if sys.platform == 'win32' else None)
+                    webview.start(gui='edgechromium' if sys.platform == 'win32' else None,
+                                  icon=str(APP_ICON_ICO) if APP_ICON_ICO.is_file() else None)
                     completed = True
                 except Exception:
                     server.app.window.detach()

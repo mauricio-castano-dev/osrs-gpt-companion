@@ -1,3 +1,4 @@
+import { ItemIcon } from "@/components/ui/item-icon";
 import { t } from "@/lib/i18n";
 import { useApp } from "@/api/AppContext";
 import { Section } from "@/components/ui/section";
@@ -32,7 +33,7 @@ export function GearAndSlayer() {
             .filter(([, item]) => item.name || item.itemId)
             .map(([slot, item]) => (
               <p className="data-row" key={slot}>
-                <GameIcon name={slots[slot] || "equipment"} />
+                <ItemIcon itemId={item.itemId} fallback={<GameIcon name={slots[slot] || "equipment"} />} />
                 <small>{slot}</small>
                 <span>{item.name || t(language, "unknownItem", { id: item.itemId ?? "—" })}</span>
               </p>
@@ -45,7 +46,7 @@ export function GearAndSlayer() {
             ?.filter((item) => item.state !== "EMPTY")
             .map((offer, i) => (
               <article className="progress-entry" key={i}>
-                <strong>{offer.name}</strong>
+                <strong className="item-label"><ItemIcon itemId={offer.itemId} /><span>{offer.name}</span></strong>
                 <small>
                   {offer.state} · {number(offer.quantitySold)}/
                   {number(offer.totalQuantity)} @ {number(offer.price)} GP

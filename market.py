@@ -21,6 +21,10 @@ def _pick_match(matches, item_name):
                 matches[0] if matches else None)
 
 
+def _item_id(item):
+    return value if type(value := item.get('id')) is int and 1 <= value <= 99999 else None
+
+
 def _prices(item):
     return {key: value if type(value := item.get(key)) is int else None for key in PRICE_FIELDS}
 
@@ -59,7 +63,7 @@ def calculate_high_alch(ge_fn, query, nature_rune_override=None):
         cost = buy + nature_cost if None not in (buy, nature_cost) else None
         limit = prices['limit']
         matches.append({
-            'name': item.get('name'), **prices, 'buy_price': buy, 'profit_per_cast': profit,
+            'id': _item_id(item), 'name': item.get('name'), **prices, 'buy_price': buy, 'profit_per_cast': profit,
             'roi_pct': round(100 * profit / cost, 1) if profit is not None and cost and cost > 0 else None,
             'profit_per_limit': profit * limit if None not in (profit, limit) else None,
             'profit_per_hour': profit * ALCH_CASTS_PER_HOUR if profit is not None else None,
@@ -83,7 +87,7 @@ def evaluate_watchlist(saved_items, ge_fn=None, refresh=False):
         tax = estimate_ge_tax(high) if high is not None else None
         buy, sell = row['target_buy'], row['target_sell']
         items.append({
-            **row, **prices, 'ge_tax': tax,
+            **row, **prices, 'item_id': _item_id(match or {}), 'ge_tax': tax,
             'net_margin': high - tax - low if None not in (high, low) else None,
             'alch_profit': _alch_profit(prices, nature_cost),
             'buy_alert': None not in (buy, low) and low <= buy,

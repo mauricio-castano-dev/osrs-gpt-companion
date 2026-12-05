@@ -10,6 +10,9 @@ import {
 } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { App } from "@/components/layout/AppShell";
+import { ItemIcon } from "@/components/ui/item-icon";
+import { GearAndSlayer } from "@/features/progress/GearAndSlayer";
+import { BankDrawer } from "@/features/progress/BankDrawer";
 import { MessageBubble } from "@/features/chat/MessageBubble";
 import { DirectOracle } from "@/features/oracle/DirectOracle";
 import { MarketPanel } from "@/features/oracle/MarketPanel";
@@ -25,6 +28,80 @@ vi.mock("@/api/client", async (original) => ({
   ...(await original<typeof import("@/api/client")>()),
   api: vi.fn(),
 }));
+
+it("renders local item icons across item views and handles invalid IDs and failed loads", async () => {
+  const fallback = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, body, signal) => {
+    if (path === "/api/status") return { ...status, items: { ok: true,
+      equipment: { WEAPON: { itemId: 1333, name: "Example weapon" } },
+      grandExchange: [{ itemId: 1333, name: "Example offer", state: "BUYING" }],
+    } } as never;
+    if (path.startsWith("/api/bank")) return { ok: true,
+      bank: { items: [{ itemId: 1333, name: "Example bank item" }], total_matches: 1 },
+      inventory: [{ itemId: 1333, name: "Example inventory item" }],
+    } as never;
+    if (path.startsWith("/api/ge?")) return { ok: true,
+      matches: [{ id: 1333, name: "Example GE item" }],
+    } as never;
+    if (path === "/api/watchlist") return { refreshed: false,
+      items: [{ id: 1, item_id: 1333, item_name: "Example watched item", target_buy: null, target_sell: null }],
+    } as never;
+    if (path.startsWith("/api/alch?")) {
+      const data = await fallback(path, body, signal) as AlchResponse;
+      return { ...data, matches: data.matches.map((item) => ({ ...item, id: 1333 })) } as never;
+    }
+    return fallback(path, body, signal);
+  });
+  const view = render(<AppProvider><GearAndSlayer /><DirectOracle /><MarketPanel /></AppProvider>);
+  await waitFor(() => expect(view.container.querySelector("#equipment img")).not.toBeNull());
+  fireEvent.change(screen.getByLabelText("Consultar Grand Exchange u OSRS Wiki"), { target: { value: "Example" } });
+  fireEvent.submit(view.container.querySelector("#oracle-form")!);
+  fireEvent.change(screen.getByLabelText("Objeto para High Alch"), { target: { value: "Example" } });
+  fireEvent.submit(view.container.querySelector("#alch-form")!);
+  for (const selector of ["#equipment", "#ge-offers", "#oracle-results", "#watchlist-list", "#alch-results"]) {
+    await waitFor(() => expect(view.container.querySelector(`${selector} img`)).not.toBeNull());
+    const img = view.container.querySelector(`${selector} img`)!;
+    expect(img).toHaveAttribute("src", "/api/item-icon/1333");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img).toHaveClass("item-icon");
+    expect(img).not.toHaveAttribute("style");
+    fireEvent.error(img);
+    expect(view.container.querySelector(`${selector} img`)).toBeNull();
+  }
+  expect(view.container.querySelector("#equipment .game-icon")).not.toBeNull();
+  view.unmount();
+  const bank = render(<AppProvider><BankDrawer open onOpenChange={() => {}} /></AppProvider>);
+  fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "Example" } });
+  await screen.findByText("Example inventory item");
+  const bankImages = document.querySelectorAll("#bank-results img");
+  expect(bankImages).toHaveLength(2);
+  for (const img of bankImages) {
+    expect(img).toHaveAttribute("src", "/api/item-icon/1333");
+    fireEvent.error(img);
+  }
+  expect(document.querySelector("#bank-results img")).toBeNull();
+  expect(screen.getByText("Example bank item")).toBeInTheDocument();
+  bank.unmount();
+  const icon = render(<ItemIcon itemId={1333} fallback={<span>Fallback</span>} />);
+  fireEvent.error(icon.container.querySelector("img")!);
+  expect(screen.getByText("Fallback")).toBeInTheDocument();
+  icon.rerender(<ItemIcon itemId={1334} />);
+  expect(icon.container.querySelector("img")).toHaveAttribute("src", "/api/item-icon/1334");
+  icon.rerender(<ItemIcon itemId={1333} />);
+  expect(icon.container.querySelector("img")).not.toBeNull();
+  for (const id of [0, -1, 100000, 1.5, NaN, Infinity, null, undefined]) {
+    icon.rerender(<ItemIcon itemId={id} />);
+    expect(icon.container).toBeEmptyDOMElement();
+  }
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.startsWith("/api/chat"))).toBe(false);
+});
+
+it("links the SVG and ICO application favicons", () => {
+  const html = readFileSync(resolve("index.html"), "utf8");
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  expect(doc.querySelector('head link[rel="icon"][href="/icon.svg"]')?.getAttribute("type")).toBe("image/svg+xml");
+  expect(doc.querySelector('head link[rel="icon"][href="/favicon.ico"]')?.getAttribute("type")).toBe("image/x-icon");
+});
 const status: Status = {
   stats: {
     ok: true,

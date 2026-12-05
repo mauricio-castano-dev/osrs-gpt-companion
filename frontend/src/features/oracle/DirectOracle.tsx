@@ -1,3 +1,4 @@
+import { ItemIcon } from "@/components/ui/item-icon";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/api/AppContext";
 import { useState } from "react";
@@ -85,7 +86,7 @@ export function DirectOracle({ onWatchItem }: { onWatchItem?: (itemName: string)
             )}
             {data.matches.map((item, i) => (
               <article className="oracle-card" key={i}>
-                <strong>{item.name}</strong>
+                <strong className="item-label"><ItemIcon itemId={item.id} /><span>{item.name}</span></strong>
                 <p>
                   {t(language, "geInstant", { high: number(item.high), low: number(item.low) })}
                 </p>

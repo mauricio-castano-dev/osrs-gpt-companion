@@ -52,6 +52,32 @@ class WebTests(unittest.TestCase):
         return self.http.post(self.base + path, json=data,
                               headers={'X-CSRF-Token': self.server.app.csrf, **headers}, timeout=5)
 
+    def test_local_item_and_app_icons_are_cached_and_guarded(self):
+        png = b'\x89PNG\r\n\x1a\nexample'
+        cache = Mock()
+        cache.get_icon.side_effect = lambda item_id: png if item_id == 1333 else None
+        self.server.app.icon_cache = cache
+        result = self.http.get(self.base + '/api/item-icon/1333', timeout=5)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.content, png)
+        self.assertEqual(result.headers['Content-Type'], 'image/png')
+        self.assertEqual(result.headers['Cache-Control'], 'public, max-age=604800')
+        self.assertEqual(result.headers['X-Content-Type-Options'], 'nosniff')
+        self.assertIn("img-src 'self' data:", result.headers['Content-Security-Policy'])
+        self.assertEqual(self.http.get(self.base + '/api/item-icon/2', timeout=5).status_code, 404)
+        for value in ('0', 'abc', '100000', '1/2', '-1', '1.5'):
+            self.assertEqual(self.http.get(self.base + '/api/item-icon/' + value, timeout=5).status_code, 400)
+        result = self.http.get(self.base + '/api/item-icon/1333',
+                               headers={'Origin': 'https://example.invalid'}, timeout=5)
+        self.assertEqual(result.status_code, 403)
+        self.assertEqual(cache.get_icon.call_count, 2)
+        for path, mime in (('/favicon.ico', 'image/x-icon'), ('/icon.svg', 'image/svg+xml')):
+            result = self.http.get(self.base + path, timeout=5)
+            self.assertEqual(result.status_code, 200)
+            self.assertTrue(result.headers['Content-Type'].startswith(mime))
+            self.assertEqual(result.headers['Cache-Control'], 'public, max-age=86400')
+        self.answer.assert_not_called()
+
     def test_window_hydration_persistence_and_rollback(self):
         app = web_app.AppState(self.monitor, 'test-model', save_settings_fn=self.save_settings,
                                load_settings_fn=lambda: {'window_always_on_top': True, 'window_mode': 'wide'})

@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.16.0 — 2026-12-05
+
+- **Icono nativo de la aplicación RuneScribe:** emblema original en `ui/runescribe.ico` (4 fotogramas PNG RGBA de 16/32/48/64 px) y `ui/runescribe.svg` (`viewBox="0 0 64 64"`, sin `<script>`), servidos localmente en `GET /favicon.ico` y `GET /icon.svg` (`Cache-Control: public, max-age=86400`), enlazados en `frontend/index.html`, y aplicados a la ventana nativa en Windows mediante `SetCurrentProcessExplicitAppUserModelID('RuneScribe.OSRSCompanion')` y `webview.start(..., icon=...)`.
+- **Proxy y caché local de iconos de objetos OSRS:** nuevo módulo `item_icons.py` (`ItemIconCache`, sin credenciales ni `trust_env`, `allow_redirects=False`, validación estricta de enteros `1..99999`, firma PNG `\x89PNG\r\n\x1a\n` y límite de 64 KiB, LRU en RAM de 512 entradas, caché negativa acotada de 300 s y persistencia atómica en `.auth/icon-cache/` hasta 1.000 archivos) expuesto en `GET /api/item-icon/<id>` (`web_app.py`, `200`/`400`/`404`/`403`, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=604800`, CSP intacta con `img-src 'self' data:` y cero llamadas al modelo).
+- **Iconos de objetos en la interfaz:** nuevo componente `ItemIcon` (`frontend/src/components/ui/item-icon.tsx`, validación `1..99999`, respaldo ante `onError` y cero `style=` en línea) integrado en Banco e Inventario (`BankDrawer.tsx`), Equipo con respaldo `GameIcon` y Ofertas GE (`GearAndSlayer.tsx`), resultados GE (`DirectOracle.tsx`), Seguimiento GE (`MarketPanel.tsx` usando `item_id` de OSRS sin colisionar con el `id` de fila SQLite en `market.py` y `osrs.ts`) y High Alch (`MarketPanel.tsx`).
+- Versión `0.16.0` alineada en `pyproject.toml` (añadiendo `"item_icons"` en `py-modules` y `"*.ico"`, `"*.svg"` en `ui`) y `frontend/package.json`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **137 pruebas Python**, **32 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.15.1 — 2026-12-04
 
 - Manejo limpio de desconexiones abortadas (`BrokenPipeError`, `ConnectionResetError`, `ConnectionAbortedError` / `WinError 10053`) en `web_app.py` (`Handler.send_body`, `do_GET`, `mutate`) para evitar errores `500` secundarios y trazas en consola cuando el cliente cancela o cierra una petición en curso.
