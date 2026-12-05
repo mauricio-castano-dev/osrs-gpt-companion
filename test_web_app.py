@@ -78,6 +78,41 @@ class WebTests(unittest.TestCase):
             self.assertEqual(result.headers['Cache-Control'], 'public, max-age=86400')
         self.answer.assert_not_called()
 
+    def test_conversation_draft_rename_pin_search_and_guards(self):
+        thread = self.post('/api/conversations', {'title': 'Example'}).json()['thread']
+        thread_id = thread['id']
+        memory_db.append_chat_exchange(thread_id, 'Question', 'Bank example')
+        self.server.app.history.append({'role': 'user', 'content': 'Example'})
+        draft = self.post('/api/conversations/draft', {}).json()
+        self.assertIsNone(draft['active_id'])
+        self.assertEqual(draft['messages'], [])
+        self.assertEqual(self.server.app.history, [])
+        self.assertEqual(len(draft['threads']), 1)
+        for path, body in (
+            ('/api/conversations/rename', {'id': thread_id, 'title': 'Dragon Slayer II'}),
+            ('/api/conversations/pin', {'id': thread_id, 'pinned': True}),
+        ):
+            self.assertEqual(self.post(path, body).status_code, 200)
+            self.assertEqual(self.post(path, {**body, 'id': 999}).status_code, 404)
+            self.assertEqual(self.post(path, {**body, 'extra': True}).status_code, 400)
+            self.assertEqual(self.post(path, body, Origin='https://example.invalid').status_code, 403)
+            self.assertEqual(self.post(path, body, **{'X-CSRF-Token': 'bad'}).status_code, 403)
+            with self.server.app.lock:
+                self.assertEqual(self.post(path, body).status_code, 409)
+        self.assertEqual(self.post('/api/conversations/pin', {'id': thread_id, 'pinned': 1}).status_code, 400)
+        self.assertEqual(self.post('/api/conversations/rename', {'id': thread_id, 'title': ''}).status_code, 400)
+        self.assertEqual(self.post('/api/conversations/draft', {'extra': 1}).status_code, 400)
+        with self.server.app.lock:
+            self.assertEqual(self.post('/api/conversations/draft', {}).status_code, 409)
+        for query in ('Dragon', 'bank'):
+            result = self.http.get(self.base + '/api/conversations', params={'q': query}, timeout=5)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()['threads'][0]['id'], thread_id)
+            self.assertTrue(result.json()['threads'][0]['pinned'])
+        for query in ('x' * 121, '\x00'):
+            self.assertEqual(self.http.get(self.base + '/api/conversations', params={'q': query}, timeout=5).status_code, 400)
+        self.answer.assert_not_called()
+
     def test_window_hydration_persistence_and_rollback(self):
         app = web_app.AppState(self.monitor, 'test-model', save_settings_fn=self.save_settings,
                                load_settings_fn=lambda: {'window_always_on_top': True, 'window_mode': 'wide'})

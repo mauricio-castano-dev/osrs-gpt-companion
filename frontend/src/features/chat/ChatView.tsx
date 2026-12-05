@@ -1,10 +1,11 @@
 import { t } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Send, Trash2 } from "lucide-react";
+import { Plus, Send, Pencil, ChevronDown } from "lucide-react";
 import { useApp } from "@/api/AppContext";
 import { Button } from "@/components/ui/button";
 import { MessageBubble } from "./MessageBubble";
 import { ThinkingIndicator } from "./ThinkingIndicator";
+import { ConversationPanel, ThreadRenameForm } from "./ConversationPanel";
 const suggestions = [
   ["goalQuestion", "goalSuggestion"],
   ["farmingQuestion", "farmingSuggestion"],
@@ -14,8 +15,11 @@ export function ChatView() {
   const {
     language,
     messages, ask, busy, error, threads, activeThreadId,
-    createThread, selectThread, deleteThread,
+    startDraft,
   } = useApp();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const activeThread = threads.find(({ id }) => id === activeThreadId);
   const [text, setText] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,41 +34,19 @@ export function ChatView() {
         <h2>{t(language, "chatTitle")}</h2>
         <span className="caption">{t(language, "chatSubtitle")}</span>
       </header>
-      <div className="thread-bar">
-        <select
-          aria-label={t(language, "selectThread")}
-          value={activeThreadId ?? ""}
-          disabled={busy || !threads.length}
-          onChange={(e) => void selectThread(Number(e.target.value))}
-        >
-          {activeThreadId === null && (
-            <option value="" disabled>{t(language, "noThread")}</option>
-          )}
-          {threads.map(({ id, title }) => (
-            <option key={id} value={id}>{title}</option>
-          ))}
-        </select>
-        <Button
-          variant="outline"
-          aria-label={t(language, "newThread")}
-          disabled={busy}
-          onClick={() => void createThread()}
-        >
-          <Plus aria-hidden="true" />
-          {t(language, "new")}
+      <div className="thread-header">
+        <button id="threads-toggle-btn" type="button" className="thread-trigger" aria-expanded={panelOpen} aria-controls="threads-panel" onClick={() => { setPanelOpen(!panelOpen); setRenaming(false); }}>
+          <span className="thread-title">{activeThread?.title ?? t(language, "draftThread")}</span>
+          <span className="thread-count">{threads.length}</span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+        {activeThread && <Button variant="ghost" aria-label={t(language, "renameThread")} disabled={busy} onClick={() => { setRenaming(!renaming); setPanelOpen(false); }}><Pencil aria-hidden="true" /></Button>}
+        <Button id="new-chat-btn" variant="outline" aria-label={t(language, "newThread")} disabled={busy} onClick={() => void startDraft().then(() => { setText(""); setRenaming(false); setPanelOpen(false); })}>
+          <Plus aria-hidden="true" />{t(language, "new")}
         </Button>
-        <Button
-          variant="outline"
-          aria-label={t(language, "deleteThread")}
-          disabled={busy || activeThreadId === null}
-          onClick={() => {
-            if (activeThreadId !== null) void deleteThread(activeThreadId);
-          }}
-        >
-          <Trash2 aria-hidden="true" />
-          {t(language, "delete")}
-        </Button>
+        {renaming && activeThread && <ThreadRenameForm key={activeThread.id} thread={activeThread} onClose={() => setRenaming(false)} />}
       </div>
+      <ConversationPanel open={panelOpen} onClose={() => setPanelOpen(false)} />
       <div
         id="conversation"
         className="conversation"

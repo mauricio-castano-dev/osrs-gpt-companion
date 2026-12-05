@@ -419,36 +419,69 @@ describe("RuneScribe modular frontend", () => {
   });
   it("hydrates and manages conversations without asking the model", async () => {
     const fallback = vi.mocked(api).getMockImplementation()!;
-    const first = { id: 1, title: "Quest Cape" };
-    const second = { id: 2, title: "Nueva conversación" };
+    let first = { id: 1, title: "Quest Cape", pinned: false, last_message: "Dragon Slayer II", message_count: 2, updated_at: new Date().toISOString() };
+    const second = { id: 2, title: "Farming", pinned: false, last_message: "Herbs", message_count: 2, updated_at: new Date().toISOString() };
+    let threads = [first, second];
+    let active: number | null = 1;
     const messages = [{ id: 1, role: "user", content: "Historial de Quest Cape" }];
     vi.mocked(api).mockImplementation(async (path, body, signal) => {
-      if (path === "/api/conversations")
-        return (body
-          ? { active_id: 2, threads: [second, first], messages: [] }
-          : { active_id: 1, threads: [first], messages }) as never;
-      if (path === "/api/conversations/select")
-        return { active_id: 1, threads: [second, first], messages } as never;
-      if (path === "/api/conversations/delete")
-        return { active_id: 2, threads: [second], messages: [] } as never;
+      if (path.startsWith("/api/conversations")) {
+        const data = body as { pinned?: boolean; title?: string } | undefined;
+        if (path.endsWith("/pin")) first = { ...first, pinned: data!.pinned! };
+        if (path.endsWith("/rename")) first = { ...first, title: data!.title! };
+        threads = threads.map((thread) => thread.id === 1 ? first : thread);
+        if (path.endsWith("/draft")) active = null;
+        if (path.endsWith("/select")) active = 1;
+        if (path.endsWith("/delete")) { threads = [second]; active = null; }
+        return { active_id: active, threads, messages: active === 1 ? messages : [] } as never;
+      }
       return fallback(path, body, signal);
     });
-    render(<App />);
-    const select = screen.getByRole("combobox", { name: "Seleccionar conversación" });
+    const { container } = render(<App />);
     await screen.findByText("Historial de Quest Cape");
-    expect(select).toHaveValue("1");
+    const toggle = container.querySelector("#threads-toggle-btn")!;
+    fireEvent.click(toggle);
+    const panel = container.querySelector(".thread-panel")! as HTMLElement;
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const search = within(panel).getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "dragon" } });
+    expect(within(panel).queryByText("Farming")).not.toBeInTheDocument();
+    expect(within(panel).getByText("Quest Cape")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "missing" } });
+    expect(within(panel).getByText("No hay conversaciones que coincidan.")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "quest" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Fijar conversación" }));
+    await within(panel).findByText("Fijadas");
+    expect(api).toHaveBeenCalledWith("/api/conversations/pin", { id: 1, pinned: true });
+    fireEvent.click(within(panel).getByRole("button", { name: "Desfijar conversación" }));
+    await within(panel).findByRole("button", { name: "Fijar conversación" });
+    expect(api).toHaveBeenCalledWith("/api/conversations/pin", { id: 1, pinned: false });
+    fireEvent.click(within(panel).getByRole("button", { name: "Renombrar conversación" }));
+    fireEvent.change(within(panel).getByLabelText("Título de la conversación"), { target: { value: "Quest route" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
+    await within(panel).findByText("Quest route");
+    expect(api).toHaveBeenCalledWith("/api/conversations/rename", { id: 1, title: "Quest route" });
+    expect(panel.querySelector("img, [style]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
-    await waitFor(() => expect(select).toHaveValue("2"));
+    await waitFor(() => expect(toggle).toHaveTextContent("Borrador"));
+    expect(api).toHaveBeenCalledWith("/api/conversations/draft", {});
     expect(screen.queryByText("Historial de Quest Cape")).not.toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "1" } });
+    fireEvent.click(toggle);
+    fireEvent.click(within(panel).getByRole("button", { name: /Quest route.*mensajes/ }));
     await screen.findByText("Historial de Quest Cape");
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar conversación actual" }));
-    await waitFor(() => expect(select).toHaveValue("2"));
-    expect(screen.queryByRole("option", { name: "Quest Cape" })).not.toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith("/api/conversations", {});
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"));
     expect(api).toHaveBeenCalledWith("/api/conversations/select", { id: 1 });
+    fireEvent.click(toggle);
+    fireEvent.click(within(panel).getByRole("button", { name: /^Eliminar$/ }));
+    expect(api).not.toHaveBeenCalledWith("/api/conversations/delete", { id: 1 });
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancelar" }));
+    expect(within(panel).queryByText("¿Eliminar esta conversación?")).not.toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: /^Eliminar$/ }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Confirmar eliminación" }));
+    await waitFor(() => expect(within(panel).queryByText("Quest route")).not.toBeInTheDocument());
     expect(api).toHaveBeenCalledWith("/api/conversations/delete", { id: 1 });
-    expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/chat")).toBe(false);
+    expect(vi.mocked(api).mock.calls.some(([path, body]) => path === "/api/conversations" && body)).toBe(false);
+    expect(vi.mocked(api).mock.calls.some(([path]) => path.startsWith("/api/chat"))).toBe(false);
   });
 
   it("exports a local JSON backup without calling chat", async () => {

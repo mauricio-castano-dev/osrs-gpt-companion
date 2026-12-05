@@ -309,11 +309,11 @@ class AppState:
         self.active_thread_id = thread_id
         return messages
 
-    def conversations(self, thread_id=None):
+    def conversations(self, thread_id=None, query=''):
         active_id = self.active_thread_id
         if thread_id is None:
             thread_id = active_id
-        return {'active_id': active_id, 'threads': memory_db.list_threads(),
+        return {'active_id': active_id, 'threads': memory_db.list_threads(query=query),
                 'messages': memory_db.load_thread_messages(thread_id) if thread_id is not None else []}
 
     def session_payload(self):
@@ -407,6 +407,21 @@ class AppState:
                 if set(data) != {'id', 'tema', 'contenido'}:
                     raise ValueError('Se requieren id, tema y contenido.')
                 return memory_db.update_memory(data['id'], data['tema'], data['contenido'])
+            if path == '/api/conversations/draft':
+                if data != {}:
+                    raise ValueError('No se admiten campos.')
+                self.active_thread_id = None
+                self.history.clear()
+                return self.conversations()
+            if path in ('/api/conversations/rename', '/api/conversations/pin'):
+                field = 'title' if path.endswith('/rename') else 'pinned'
+                if set(data) != {'id', field}:
+                    raise ValueError('Campos invalidos.')
+                operation = memory_db.rename_thread if field == 'title' else memory_db.pin_thread
+                thread = operation(data['id'], data[field])
+                if thread is None:
+                    raise ApiError(404, 'Conversación no disponible.')
+                return {**self.conversations(), 'thread': thread}
             if path == '/api/conversations':
                 if set(data) - {'title'}:
                     raise ValueError('Solo se admite title.')
@@ -689,7 +704,11 @@ class Handler(BaseHTTPRequestHandler):
                 models = self.server.app.get_models()
                 self.json(200, {'current': self.server.app.model, 'models': models})
             elif path == '/api/conversations':
-                values = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get('thread_id')
+                params = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                query = params.get('q', [''])[0].strip()
+                if len(query) > 120 or '\x00' in query:
+                    raise ApiError(400, 'Busqueda invalida.')
+                values = params.get('thread_id')
                 thread_id = None
                 if values is not None:
                     try:
@@ -701,7 +720,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(400, 'thread_id inválido.') from None
                     if thread is None:
                         raise ApiError(404, 'Conversación no disponible.')
-                self.json(200, self.server.app.conversations(thread_id))
+                self.json(200, self.server.app.conversations(thread_id, query=query))
             elif path == '/api/memories':
                 q = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get('q', [''])[0].strip()
                 if len(q) > 300 or '\x00' in q:
@@ -761,7 +780,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitted(mutation=True):
             return
         path = urlsplit(self.path).path
-        persistence_paths = {'/api/watchlist', '/api/watchlist/delete', '/api/goals', '/api/goals/delete', '/api/memories/update', '/api/conversations',
+        persistence_paths = {'/api/conversations/draft', '/api/conversations/rename', '/api/conversations/pin', '/api/watchlist', '/api/watchlist/delete', '/api/goals', '/api/goals/delete', '/api/memories/update', '/api/conversations',
                              '/api/conversations/select', '/api/conversations/delete'}
         post_paths = persistence_paths | {'/api/backup/import', '/api/session/reset', '/api/state-files/select', '/api/chat', '/api/chat/stream', '/api/language', '/api/memories', '/api/memories/delete',
                                           '/api/model', '/api/window'}

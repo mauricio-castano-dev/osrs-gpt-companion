@@ -300,8 +300,11 @@ interface de desktop por redirecionamento de portas.
 | `GET /api/wiki?q=...` | Extrato e links da Wiki, sem modelo. |
 | `POST /api/memories/update` | Edita `{ "id": 3, "tema": "...", "contenido": "..." }`, com CSRF e detecção de duplicatas. |
 | `POST /api/memories/delete` | Exclui `{ "id": 3 }`, com token CSRF. |
-| `GET /api/conversations` | Lista conversas e mensagens do fio ativo ou `?thread_id=N`. |
+| `GET /api/conversations` | Lista conversas (fixadas primeiro, busca opcional `?q=...`) e mensagens do fio ativo ou `?thread_id=N`. |
 | `POST /api/conversations` | Cria uma nova conversa persistente, com CSRF. |
+| `POST /api/conversations/draft` | Entra em modo rascunho limpo (`active_id: null`, histórico vazio) sem criar linha vazia no SQLite, com CSRF e bloqueio `409`. |
+| `POST /api/conversations/rename` | Renomeia uma conversa existente (`{ "id": 1, "title": "..." }`), com CSRF e bloqueio `409`. |
+| `POST /api/conversations/pin` | Fixa ou desafixa uma conversa (`{ "id": 1, "pinned": true }`), com CSRF e bloqueio `409`. |
 | `POST /api/conversations/select` | Alterna para a conversa `{ "id": 1 }` e recarrega seu contexto em RAM. |
 | `POST` / `DELETE /api/conversations/delete` | Exclui uma conversa e suas mensagens em cascata (`{ "id": 1 }`), com CSRF. |
 | `GET /api/backup/export` | Exporta uma cópia JSON (`schema_version: 1`) de notas, conversas, metas e `ge_watchlist`, sem credenciais nem caminhos; sem inferência. |
@@ -468,6 +471,12 @@ disponíveis; campos ausentes aparecem como «—». Não são ofertas garantida
 A Wiki mostra extrato de texto e links HTTPS restritos ao domínio exato da OSRS Wiki.
 É necessária conexão; erros externos retornam 502 sem detalhes internos.
 O navegador consulta apenas o servidor loopback, mantendo `connect-src 'self'`.
+
+### Painel animado de conversas, rascunho limpo, fixação e busca (0.17.0)
+
+`memory_db.py` adiciona migração idempotente da coluna `pinned` em `chat_threads`, prévia `last_message` em linha única (até 90 caracteres), títulos locais inteligentes com `derive_thread_title` (removendo saudações e prefixos em `es`/`en`/`pt-BR` com corte por palavra em `<= 48` caracteres), busca parametrizada via `GET /api/conversations?q=...` (`LIKE ? ESCAPE '\'` em títulos e mensagens), renomeação (`POST /api/conversations/rename`), fixação (`POST /api/conversations/pin`) e modo rascunho sem linhas vazias (`POST /api/conversations/draft`), com CSRF, bloqueio `409`, compatibilidade de `pinned` em backups `schema_version: 1` e zero chamadas ao modelo.
+
+No frontend, `ConversationPanel.tsx` e `ChatView.tsx` substituem o seletor básico por um painel animado `.thread-panel` (CSP estrita, zero `style=` inline e zero `<img>`) com busca instantânea `#thread-search`, grupos **Fixadas** e **Recentes**, prévias, contagem de mensagens, horários relativos, renomeação inline e confirmação em 2 etapas ao excluir. Versão `0.17.0` alinhada em `pyproject.toml` e `frontend/package.json`.
 
 ### Ícones de itens do OSRS e ícone nativo do aplicativo (0.16.0)
 
@@ -716,7 +725,7 @@ chamadas incompletas de ferramentas não são executadas.
 Node é necessário para compilar o frontend a partir das fontes. `npm test`
 em `frontend/` executa 32 testes React com Vitest e DOM simulado. Os 34 testes
 DOM antigos permanecem em `tests/ui.test.cjs` e também são chamados por Python
-quando Node está disponível. A suíte Python tem 137 testes; a verificação do
+quando Node está disponível. A suíte Python tem 142 testes; a verificação do
 bundle exige executar `npm run build` antes.
 
 ## 📌 Alcance atual

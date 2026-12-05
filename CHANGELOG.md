@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.17.0 — 2026-12-05
+
+- **Títulos locales inteligentes (`derive_thread_title`):** `memory_db.py` limpia saludos y prefijos conversacionales en español, inglés y portugués de Brasil al asignar el título automático de un hilo nuevo, recorta en límites de palabra hasta `48` caracteres y conserva nombres propios de OSRS sin llamadas al modelo.
+- **Modo borrador limpio (`POST /api/conversations/draft`):** iniciar una nueva conversación limpia `active_thread_id` (`null`) y el historial en RAM sin insertar filas vacías en `memories.sqlite3` hasta enviar el primer mensaje.
+- **Fijado, renombrado inline, búsqueda y vista previa en SQLite (`memory_db.py` + `web_app.py`):** migración idempotente de la columna `pinned` en `chat_threads`, vista previa `last_message` en una línea (`<= 90` caracteres), orden fijadas primero, búsqueda parametrizada `GET /api/conversations?q=...` (`LIKE ? ESCAPE '\'` sobre títulos y mensajes), `POST /api/conversations/rename` y `POST /api/conversations/pin` con protecciones loopback/Origin/CSRF, bloqueo `409`, validación `400`/`404` y cero llamadas al modelo. Compatible con copias de seguridad `schema_version: 1` (exporta e importa `pinned` opcional).
+- **Panel animado de conversaciones (`ConversationPanel.tsx` + `ChatView.tsx` + `AppContext.tsx`):** reemplaza el `<select>` previo por un encabezado `.thread-header` (`#threads-toggle-btn`, renombrado rápido, `#new-chat-btn` en modo borrador) y un panel colapsable animado `.thread-panel` con buscador `#thread-search`, grupos **Fijadas** / **Recientes**, vista previa, conteo de mensajes, marcas relativas, fijado, renombrado inline y confirmación de eliminación en 2 pasos, con CSP estricta (cero `style=` en línea y cero `<img>`) y traducciones en `es`/`en`/`pt-BR`.
+- Versión `0.17.0` alineada en `pyproject.toml` y `frontend/package.json`; documentación sincronizada en español, inglés y portugués de Brasil; validación: **142 pruebas Python**, **32 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.16.0 — 2026-12-05
 
 - **Icono nativo de la aplicación RuneScribe:** emblema original en `ui/runescribe.ico` (4 fotogramas PNG RGBA de 16/32/48/64 px) y `ui/runescribe.svg` (`viewBox="0 0 64 64"`, sin `<script>`), servidos localmente en `GET /favicon.ico` y `GET /icon.svg` (`Cache-Control: public, max-age=86400`), enlazados en `frontend/index.html`, y aplicados a la ventana nativa en Windows mediante `SetCurrentProcessExplicitAppUserModelID('RuneScribe.OSRSCompanion')` y `webview.start(..., icon=...)`.

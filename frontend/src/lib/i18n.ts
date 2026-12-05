@@ -3,6 +3,21 @@ export type Language = (typeof LANGUAGES)[number];
 
 const messages = {
   "es": {
+    "threadsPanel": "Conversaciones",
+    "threadsSearch": "Buscar conversaciones",
+    "threadsPinned": "Fijadas",
+    "threadsRecent": "Recientes",
+    "threadsEmpty": "No hay conversaciones guardadas.",
+    "threadsNoMatches": "No hay conversaciones que coincidan.",
+    "draftThread": "Borrador",
+    "pinThread": "Fijar conversación",
+    "unpinThread": "Desfijar conversación",
+    "renameThread": "Renombrar conversación",
+    "renamePlaceholder": "Título de la conversación",
+    "confirmDeleteThread": "¿Eliminar esta conversación?",
+    "confirmDelete": "Confirmar eliminación",
+    "messagesCount": "{count} mensajes",
+
     "sessionProgress": "Progreso de sesión",
     "sessionReset": "Reiniciar sesión",
     "sessionElapsed": "Tiempo transcurrido",
@@ -300,6 +315,21 @@ const messages = {
     "bonemeal": "Bonemeal"
   },
   "en": {
+    "threadsPanel": "Conversations",
+    "threadsSearch": "Search conversations",
+    "threadsPinned": "Pinned",
+    "threadsRecent": "Recent",
+    "threadsEmpty": "No saved conversations.",
+    "threadsNoMatches": "No matching conversations.",
+    "draftThread": "Draft",
+    "pinThread": "Pin conversation",
+    "unpinThread": "Unpin conversation",
+    "renameThread": "Rename conversation",
+    "renamePlaceholder": "Conversation title",
+    "confirmDeleteThread": "Delete this conversation?",
+    "confirmDelete": "Confirm deletion",
+    "messagesCount": "{count} messages",
+
     "sessionProgress": "Session progress",
     "sessionReset": "Reset session",
     "sessionElapsed": "Elapsed time",
@@ -597,6 +627,21 @@ const messages = {
     "bonemeal": "Bonemeal"
   },
   "pt-BR": {
+    "threadsPanel": "Conversas",
+    "threadsSearch": "Buscar conversas",
+    "threadsPinned": "Fixadas",
+    "threadsRecent": "Recentes",
+    "threadsEmpty": "Nenhuma conversa salva.",
+    "threadsNoMatches": "Nenhuma conversa encontrada.",
+    "draftThread": "Rascunho",
+    "pinThread": "Fixar conversa",
+    "unpinThread": "Desafixar conversa",
+    "renameThread": "Renomear conversa",
+    "renamePlaceholder": "Título da conversa",
+    "confirmDeleteThread": "Excluir esta conversa?",
+    "confirmDelete": "Confirmar exclusão",
+    "messagesCount": "{count} mensagens",
+
     "sessionProgress": "Progresso da sessão",
     "sessionReset": "Reiniciar sessão",
     "sessionElapsed": "Tempo decorrido",

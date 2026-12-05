@@ -149,6 +149,8 @@ export interface Metrics {
   total_tokens?: number | null;
 }
 export interface Thread {
+  pinned?: boolean;
+  last_message?: string;
   id: number;
   title: string;
   created_at: string;

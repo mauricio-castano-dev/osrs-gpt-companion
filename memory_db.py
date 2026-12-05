@@ -48,6 +48,10 @@ def _connect():
             );
             CREATE UNIQUE INDEX IF NOT EXISTS idx_ge_watchlist_name ON ge_watchlist(lower(item_name));
         ''')
+        connection.execute('BEGIN IMMEDIATE')
+        if 'pinned' not in {row['name'] for row in connection.execute('PRAGMA table_info(chat_threads)')}:
+            connection.execute('ALTER TABLE chat_threads ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0')
+        connection.commit()
         return connection
     except BaseException:
         connection.close()
@@ -138,7 +142,8 @@ def update_memory(memory_id, tema, contenido):
 
 DEFAULT_TITLE = 'Nueva conversación'
 THREAD_SELECT = '''
-    SELECT t.*, (SELECT count(*) FROM chat_messages WHERE thread_id = t.id) AS message_count
+    SELECT t.*, (SELECT count(*) FROM chat_messages WHERE thread_id = t.id) AS message_count,
+           COALESCE((SELECT content FROM chat_messages WHERE thread_id = t.id ORDER BY id DESC LIMIT 1), '') AS last_message
     FROM chat_threads AS t
 '''
 
@@ -147,17 +152,86 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec='microseconds')
 
 
+def _serialize_thread(row):
+    return {**dict(row), 'pinned': bool(row['pinned']),
+            'last_message': ' '.join(str(row['last_message'] or '').split())[:90]}
+
+
 def _thread(connection, thread_id):
     row = connection.execute(THREAD_SELECT + ' WHERE t.id = ?', (thread_id,)).fetchone()
-    return dict(row) if row else None
+    return _serialize_thread(row) if row else None
 
 
-def list_threads(limit=30):
+def list_threads(limit=30, query=''):
     _integer(limit, 100)
+    if not isinstance(query, str):
+        raise ValueError('Busqueda invalida.')
+    query = query.strip()
+    if len(query) > 120 or '\x00' in query:
+        raise ValueError('Busqueda invalida.')
+    where, params = '', []
+    if query:
+        escaped = query.lower().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        pattern = '%' + escaped + '%'
+        where = " WHERE lower(t.title) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM chat_messages m WHERE m.thread_id = t.id AND lower(m.content) LIKE ? ESCAPE '\\')"
+        params.extend((pattern, pattern))
+    params.append(limit)
     with closing(_connect()) as connection:
-        return [dict(row) for row in connection.execute(
-            THREAD_SELECT + ' ORDER BY t.updated_at DESC, t.id DESC LIMIT ?', (limit,)
-        )]
+        return [_serialize_thread(row) for row in connection.execute(
+            THREAD_SELECT + where + ' ORDER BY t.pinned DESC, t.updated_at DESC, t.id DESC LIMIT ?', params)]
+
+
+def rename_thread(thread_id, title):
+    _integer(thread_id)
+    title = _text(title, 120)
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        cursor = connection.execute('UPDATE chat_threads SET title = ? WHERE id = ?', (title, thread_id))
+        return _thread(connection, thread_id) if cursor.rowcount else None
+
+
+def pin_thread(thread_id, pinned):
+    _integer(thread_id)
+    if type(pinned) is not bool:
+        raise ValueError('Pinned invalido.')
+    with closing(_connect()) as connection, connection:
+        connection.execute('BEGIN IMMEDIATE')
+        cursor = connection.execute('UPDATE chat_threads SET pinned = ? WHERE id = ?', (int(pinned), thread_id))
+        return _thread(connection, thread_id) if cursor.rowcount else None
+
+
+def _short_title(text):
+    if len(text) <= 48:
+        return text
+    prefix = text[:47]
+    if len(text) > 47 and not text[47].isspace() and ' ' in prefix:
+        prefix = prefix.rsplit(' ', 1)[0]
+    return prefix.rstrip() + '…'
+
+
+def derive_thread_title(user_content):
+    raw = ' '.join(user_content.split())
+    text = ' '.join(user_content.strip().splitlines()[0].split()) if raw else ''
+    prefixes = ('me puedes ayudar a', 'me puedes decir', 'can you tell me', 'help me with',
+                'ayúdame con', 'ayudame con', 'me ajude com', 'pode me dizer', 'quiero saber',
+                'por favor', 'explícame', 'explicame', 'could you', 'can you', 'help me',
+                'tell me', 'me diga', 'podrías', 'podrias', 'puedes', 'please', 'buenas',
+                'hello', 'hola', 'dime', 'hey', 'oye', 'olá', 'hi', 'oi')
+    pattern = r'^(?:' + '|'.join(re.escape(value) for value in prefixes) + r')(?!\w)[\s,!:;¿¡?.-]*'
+    while True:
+        text = text.lstrip('¿¡ ,:;!?.-')
+        stripped = re.sub(pattern, '', text, count=1, flags=re.IGNORECASE)
+        if stripped == text:
+            break
+        text = stripped
+    text = text.rstrip('?!., ').strip()
+    if len(text) < 3:
+        text = raw
+    for index, char in enumerate(text):
+        if char.isalpha():
+            text = text[:index] + char.upper() + text[index+1:]
+            break
+    return _short_title(text)
 
 
 def create_thread(title=DEFAULT_TITLE):
@@ -245,7 +319,7 @@ def append_chat_exchange(thread_id, user_content, assistant_content, tools_used=
         )
         title = thread['title']
         if title == DEFAULT_TITLE:
-            title = ' '.join(user_content.split())[:60].rstrip()
+            title = derive_thread_title(user_content)
         connection.execute('UPDATE chat_threads SET title = ?, updated_at = ? WHERE id = ?',
                            (title, now, thread_id))
         return {'thread': _thread(connection, thread_id),
@@ -348,11 +422,12 @@ def export_backup():
     with closing(_connect()) as connection, connection:
         connection.execute('BEGIN')
         threads = connection.execute(
-            'SELECT id, title, created_at, updated_at FROM chat_threads ORDER BY updated_at DESC, id DESC LIMIT 30'
+            'SELECT id, title, pinned, created_at, updated_at FROM chat_threads ORDER BY updated_at DESC, id DESC LIMIT 30'
         )
         conversations = []
         for row in threads:
             thread = dict(row)
+            thread['pinned'] = bool(row['pinned'])
             thread_id = thread.pop('id')
             messages = connection.execute(
                 'SELECT role, content, tools_json, metrics_json, last_updated, created_at '
@@ -411,7 +486,7 @@ def _validate_backup(payload):
                 _backup_fields(item, {'tema', 'contenido', 'created_at'})
                 fields = (_text(item.get('tema'), 200), _text(item.get('contenido'), 8000))
             elif key == 'conversations':
-                _backup_fields(item, {'title', 'messages', 'created_at', 'updated_at'})
+                _backup_fields(item, {'title', 'messages', 'created_at', 'updated_at', 'pinned'})
                 title = _text(item.get('title'), 120)
                 messages = []
                 for msg in _backup_list(item.get('messages'), 60):
@@ -423,7 +498,10 @@ def _validate_backup(payload):
                     _validate_message_metadata(tools, metrics, updated)
                     messages.append((role, _text(msg.get('content'), 8000), json.dumps(tools or []),
                                      json.dumps(metrics), updated, _backup_timestamp(msg.get('created_at'), now)))
-                fields = (title, messages, _backup_timestamp(item.get('updated_at'), now))
+                pinned = item.get('pinned', False)
+                if type(pinned) is not bool:
+                    raise ValueError('Pinned invalido.')
+                fields = (title, messages, _backup_timestamp(item.get('updated_at'), now), pinned)
             elif key == 'goals':
                 _backup_fields(item, {'kind', 'preset_key', 'skill_name', 'target_level', 'created_at'})
                 kind, preset = item.get('kind'), item.get('preset_key')
@@ -475,12 +553,12 @@ def import_backup(payload):
             connection.execute('INSERT INTO memories(tema, contenido, created_at) VALUES (?, ?, ?)', record)
             imported['memories'] += 1
         signatures = _conversation_signatures(connection) if sections['conversations'] else set()
-        for title, messages, updated, created in sections['conversations']:
+        for title, messages, updated, pinned, created in sections['conversations']:
             signature = (title, tuple(message[:2] for message in messages))
             if signature in signatures:
                 continue
             cursor = connection.execute(
-                'INSERT INTO chat_threads(title, created_at, updated_at) VALUES (?, ?, ?)', (title, created, updated))
+                'INSERT INTO chat_threads(title, created_at, updated_at, pinned) VALUES (?, ?, ?, ?)', (title, created, updated, int(pinned)))
             connection.executemany(
                 'INSERT INTO chat_messages(thread_id, role, content, tools_json, metrics_json, last_updated, created_at) '
                 'VALUES (?, ?, ?, ?, ?, ?, ?)', ((cursor.lastrowid, *msg) for msg in messages))

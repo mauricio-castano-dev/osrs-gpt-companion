@@ -39,6 +39,9 @@ interface State {
   messages: Message[];
   threads: Thread[];
   activeThreadId: number | null;
+  startDraft: () => Promise<void>;
+  renameThread: (id: number, title: string) => Promise<void>;
+  pinThread: (id: number, pinned: boolean) => Promise<void>;
   createThread: () => Promise<void>;
   selectThread: (id: number) => Promise<void>;
   deleteThread: (id: number) => Promise<void>;
@@ -181,7 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setError(errorText(err));
     }
   }
-  async function updateConversations(path: string, body: { id?: number }) {
+  async function updateConversations(path: string, body: { id?: number; title?: string; pinned?: boolean }) {
     if (busy || pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
@@ -195,6 +198,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPending(false);
     }
   }
+  const startDraft = () => updateConversations("/api/conversations/draft", {});
+  const renameThread = (id: number, title: string) => updateConversations("/api/conversations/rename", { id, title });
+  const pinThread = (id: number, pinned: boolean) => updateConversations("/api/conversations/pin", { id, pinned });
   const createThread = () => updateConversations("/api/conversations", {});
   const selectThread = (id: number) =>
     updateConversations("/api/conversations/select", { id });
@@ -250,14 +256,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (reply.thread_id !== undefined) setActiveThreadId(reply.thread_id);
       if (reply.thread) {
         const thread = reply.thread;
-        setThreads((old) => [thread, ...old.filter(({ id }) => id !== thread.id)].slice(0, 30));
+        setThreads((old) => [thread, ...old.filter(({ id }) => id !== thread.id)].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated_at.localeCompare(a.updated_at) || b.id - a.id).slice(0, 30));
       }
       if (text === "/limpiar") {
         setMessages([]);
         setThreads((old) => {
           const thread = old.find(({ id }) => id === reply.thread_id);
           return thread
-            ? [{ ...thread, message_count: 0 }, ...old.filter(({ id }) => id !== thread.id)]
+            ? old.map((item) => item.id === thread.id ? { ...item, message_count: 0, last_message: "" } : item)
             : old;
         });
       } else {
@@ -359,6 +365,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         messages,
         threads,
         activeThreadId,
+        startDraft,
+        renameThread,
+        pinThread,
         createThread,
         selectThread,
         deleteThread,
