@@ -821,6 +821,23 @@ class WebTests(unittest.TestCase):
             controller.detach()
             self.assertFalse(controller.state()['native'])
 
+    def test_aborted_client_connection_closes_cleanly_without_secondary_500(self):
+        handler = web_app.Handler.__new__(web_app.Handler)
+        handler.client_address = ('127.0.0.1', 51028)
+        handler.command = 'GET'
+        handler.path = '/api/goals'
+        handler.headers = {'Host': web_app.urlsplit(self.base).netloc}
+        handler.server = self.server
+        handler.close_connection = False
+        handler.wfile = Mock()
+        handler.wfile.write.side_effect = ConnectionAbortedError(10053, 'aborted')
+        handler.send_content_headers = Mock()
+        handler.json = Mock(wraps=handler.json)
+        handler.do_GET()
+        self.assertTrue(handler.close_connection)
+        handler.send_content_headers.assert_called_once()
+        handler.json.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()

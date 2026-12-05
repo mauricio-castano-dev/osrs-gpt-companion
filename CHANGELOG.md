@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.15.1 — 2026-12-04
+
+- Manejo limpio de desconexiones abortadas (`BrokenPipeError`, `ConnectionResetError`, `ConnectionAbortedError` / `WinError 10053`) en `web_app.py` (`Handler.send_body`, `do_GET`, `mutate`) para evitar errores `500` secundarios y trazas en consola cuando el cliente cancela o cierra una petición en curso.
+- Corrección de animaciones en Windows WebView2 (`globals.css`): `.collapsible-body[hidden]` mantiene `display: grid !important` para animar la apertura y cierre de `Section` (`forceMount`), las transiciones de *hover* (`240 ms`) usan bordes y brillo dorados suaves, y `@media (prefers-reduced-motion: reduce)` desactiva el desplazamiento posicional (`transform: none`) sin anular las transiciones suaves de color, opacidad, borde y colapsables cuando Windows reporta `SPI_GETCLIENTAREAANIMATION = 0`.
+- Versión `0.15.1` alineada en `pyproject.toml` y `frontend/package.json`; validación: **130 pruebas Python**, **30 pruebas React (`Vitest`)** y **34 casos DOM**.
+
 ## 0.15.0 — 2026-12-04
 
 - Animaciones suaves de *hover* (`180 ms`) y apertura/cierre de secciones colapsables tanto en `Section` de Radix (`section.tsx` con `forceMount` y `.collapsible-inner` mediante `grid-template-rows`) como en `<details>` nativos (`rs-panel-reveal` y rotación de chevrón en `globals.css`), respetando `prefers-reduced-motion: reduce`.

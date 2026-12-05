@@ -35,6 +35,7 @@ DIST_ROOT = Path(__file__).resolve().parent / 'frontend' / 'dist'
 ASSET_TYPES = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
                '.svg': 'image/svg+xml'}
 WINDOW_MODES = {'compact': (440, 860), 'wide': (1180, 860)}
+CLIENT_DISCONNECT = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
 
 
 class ApiError(ValueError):
@@ -527,8 +528,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def send_body(self, status, body, content_type):
-        self.send_content_headers(status, content_type, len(body))
-        self.wfile.write(body)
+        try:
+            self.send_content_headers(status, content_type, len(body))
+            self.wfile.write(body)
+        except CLIENT_DISCONNECT:
+            self.close_connection = True
 
     def send_content_headers(self, status, content_type, length=None):
         self.send_response(status)
@@ -701,6 +705,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(200, data.encode('utf-8'), kind + '; charset=utf-8')
             else:
                 self.json(404, {'error': 'Ruta no disponible.'})
+        except CLIENT_DISCONNECT:
+            self.close_connection = True
+            return
         except ApiError as exc:
             self.json(exc.status, {'error': str(exc)})
         except WikiError:
@@ -796,6 +803,9 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     status, result = self.server.app.chat(message)
                     self.json(status, result)
+        except CLIENT_DISCONNECT:
+            self.close_connection = True
+            return
         except ApiError as exc:
             self.json(exc.status, {'error': str(exc)})
         except (ValueError, UnicodeError, OverflowError, RecursionError):

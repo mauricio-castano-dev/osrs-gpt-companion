@@ -1175,20 +1175,6 @@ textarea:hover,
   margin-block: 8px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .section-title[data-state="open"] svg:last-child {
-    transform: none;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 @media (max-width: 1023px) {
   .workspace[data-view="gear"] .oracle-feature,
   .workspace[data-view="gear"] .market-feature {
@@ -1348,13 +1334,13 @@ textarea:hover,
   outline-offset: 2px;
 }
 :is(button, .section-title, details > summary, .desktop-tabs button, .bottom-nav button, .skill, .activity, .progress-entry, .oracle-card, .memory-card, .goal-card, .watchlist-card, .alch-card, .data-row, select, input, textarea) {
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), color 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (hover: hover) {
   :is(button:not(:disabled), details > summary, .skill, .activity, .progress-entry, .oracle-card, .memory-card, .goal-card, .watchlist-card, .alch-card, .data-row, select, input, textarea):hover {
-    transform: translateY(-1px);
-    border-color: rgba(251, 191, 36, 0.35);
-    box-shadow: 0 2px 10px rgba(251, 191, 36, 0.07);
+    transform: translateY(-1.5px);
+    border-color: rgba(251, 191, 36, 0.5);
+    box-shadow: 0 6px 16px rgba(4, 10, 24, 0.42), inset 0 0 0 1px rgba(251, 191, 36, 0.24);
   }
 }
 :is(button, details > summary, .skill, .activity, .progress-entry, .oracle-card, .memory-card, .goal-card, .watchlist-card, .alch-card, .data-row, select, input, textarea):active {
@@ -1404,8 +1390,9 @@ textarea:hover,
   color: var(--gold);
   transform: translateX(2px);
 }
-.collapsible-body {
-  display: grid;
+.collapsible-body,
+.collapsible-body[hidden] {
+  display: grid !important;
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;
@@ -1415,6 +1402,7 @@ textarea:hover,
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
 }
 .collapsible-inner { overflow: hidden; min-height: 0; }
 details[open] > :not(summary) { animation: rs-panel-reveal 240ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -1425,6 +1413,7 @@ details[open] > :not(summary) { animation: rs-panel-reveal 240ms cubic-bezier(0.
 details > summary svg:last-child { transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
 details[open] > summary svg:last-child { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  :is(button, summary, .rs-dropdown-item, .skill, .activity, .progress-entry, .oracle-card, .memory-card, .goal-card, .watchlist-card, .alch-card, .data-row, select, input, textarea):is(:hover, :active) { transform: none; }
+  :is(button, summary, .rs-dropdown-item, .skill, .activity, .progress-entry, .oracle-card, .memory-card, .goal-card, .watchlist-card, .alch-card, .data-row, select, input, textarea):is(:hover, :active) {
+    transform: none;
+  }
 }
